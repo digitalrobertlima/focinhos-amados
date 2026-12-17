@@ -19,3 +19,8 @@ O que se perde numa sucessão de pequena empresa familiar é o conhecimento que 
 
 ## Mudar perguntas
 Edite o roteiro (`fala`, `tipo`, `campo`, `opcoes`, `prox`) e rode `npm run test:conversas`: ele confere que todo caminho termina, que nada fala de "usaria/pagaria", que nenhuma pergunta de escrever pede senha e que o link do WhatsApp sai certo.
+
+
+## Avaliação no Google
+- Aparece no fim da pesquisa e no cartaz (segundo QR). Regras do Google: pedir a **todos** os clientes (nunca só aos satisfeitos) e **sem prêmio** em troca. O código não olha as respostas para decidir mostrar o botão, e um teste confere isso.
+- Link: `business.googleReviewUrl` em `assets/js/config.js`. Pegue no Perfil da Empresa no Google: "Pedir avaliações" → copiar link (`https://g.page/r/…/review`). Vazio = abre a ficha da loja no Maps (a pessoa toca em "Escrever avaliação").

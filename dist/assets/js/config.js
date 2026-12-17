@@ -8,6 +8,7 @@ window.CONFIG = {
     addressLine: "Av. Padre José Maurício, 572 – Nova Cintra",
     phones: { landline: "+55 31 3322-3070", whatsappE164: "5531982339672", whatsappHuman: "+55 31 98233-9672" },
     hours: { mon_sat: "13:30–20:00", sun: "Fechado", holidays_note: "Feriados e outras datas: confirme pelo Status do WhatsApp." },
+    googleReviewUrl: "", // cole aqui o link de "Pedir avaliações" do Perfil da Empresa no Google (g.page/r/…/review)
     shopCoords: { lat: -19.953147097101922, lng: -43.993680031948806 }
   },
   booking: {
