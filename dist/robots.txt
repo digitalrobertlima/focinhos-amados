@@ -1,5 +1,7 @@
 User-agent: *
 Disallow: /painel.html
+Disallow: /passagem.html
+Disallow: /pesquisa-cartaz.html
 Allow: /
 
 Sitemap: https://focinhosamados.com.br/sitemap.xml

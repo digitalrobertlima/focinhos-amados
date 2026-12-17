@@ -1,3 +1,10 @@
+## 0.4.4
+- Nova página `pesquisa.html`: pesquisa com os clientes em forma de conversa, uma pergunta por vez, com botões grandes. Pergunta sobre fatos recentes (a última vez, o último mês), nunca "você usaria?". Não pede nome. As respostas só saem se o cliente tocar em "Mandar no WhatsApp" (vai para o WhatsApp da loja).
+- Nova página `pesquisa-cartaz.html`: cartaz para imprimir com o QR da pesquisa (QR gerado no aparelho).
+- Nova página `passagem.html` (uso interno, fora do Google): passagem de bastão da parte administrativa, pergunta por pergunta. Rascunho só na aba aberta; as respostas vão para o WhatsApp do Robert, divididas em partes se forem longas. Senha nunca é digitada ali.
+- As três páginas não carregam o Pixel, não guardam nada no aparelho (exceto o rascunho da passagem, que some ao fechar a aba) e não fazem nenhum pedido para fora.
+- Testes sem navegador: `npm run test:conversas`.
+
 ## 0.4.3
 - Tirar um pet do app agora também apaga o rascunho em andamento com esse pet (antes ele voltava ao tocar em "Agendar").
 - Rascunho retomado mostra "Continuando de onde você parou · Começar do zero". Abrir com `?novo=1` ou `?pet=` descarta rascunho velho.
