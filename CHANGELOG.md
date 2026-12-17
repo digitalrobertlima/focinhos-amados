@@ -1,4 +1,5 @@
 ## 0.4.4
+- Fim da pesquisa e cartaz: botão "⭐ Avaliar no Google" (aparece para todo mundo, qualquer que tenha sido a resposta, sem prêmio) e segundo QR no cartaz. O link vem de `business.googleReviewUrl` (`assets/js/config.js`); vazio = abre a ficha da loja no Google Maps.
 - Nova página `pesquisa.html`: pesquisa com os clientes em forma de conversa, uma pergunta por vez, com botões grandes. Pergunta sobre fatos recentes (a última vez, o último mês), nunca "você usaria?". Não pede nome. As respostas só saem se o cliente tocar em "Mandar no WhatsApp" (vai para o WhatsApp da loja).
 - Nova página `pesquisa-cartaz.html`: cartaz para imprimir com o QR da pesquisa (QR gerado no aparelho).
 - Nova página `passagem.html` (uso interno, fora do Google): passagem de bastão da parte administrativa, pergunta por pergunta. Rascunho só na aba aberta; as respostas vão para o WhatsApp do Robert, divididas em partes se forem longas. Senha nunca é digitada ali.

@@ -48,6 +48,9 @@
   .balao.digitando span{ animation: none; }
 }
 
+.avaliar{ margin-top: 14px; display: grid; gap: 10px; }
+.avaliar p{ margin: 0; }
+
 /* ---------- cartaz com QR (pesquisa-cartaz.html) ---------- */
 .cartaz-pagina{ display: grid; place-items: center; min-height: 100dvh; padding: 24px; }
 .cartaz{ max-width: 420px; text-align: center; background: var(--branco); border-radius: var(--raio-g); box-shadow: var(--sombra-forte); padding: 28px 24px; }
@@ -59,6 +62,9 @@
 .cartaz .selos{ display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .cartaz .selos span{ background: var(--menta); border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: .9rem; color: var(--verde-escuro); }
 .cartaz .link{ font-size: .85rem; color: var(--suave); word-break: break-all; }
+.cartaz .google{ margin-top: 18px; padding-top: 16px; border-top: 2px dashed var(--menta); display: grid; justify-items: center; gap: 6px; }
+.cartaz .google .qr{ width: 150px; margin: 0; padding: 8px; border-width: 2px; }
+.cartaz .google p{ margin: 0; color: var(--verde-noite); }
 .imprimir{ margin-top: 16px; }
 @media print{
   body{ background: #fff; }

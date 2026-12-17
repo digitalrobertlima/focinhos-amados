@@ -93,6 +93,18 @@ for (const pag of ["pesquisa.html", "passagem.html", "pesquisa-cartaz.html"]) {
   ok(`${pag}: sem pixel nem script de fora`, !/pixel\.js|connect\.facebook|<script[^>]+src="https?:/.test(html));
   ok(`${pag}: fora do Google (noindex)`, /name="robots" content="noindex/.test(html));
 }
+// Avaliação no Google: link seguro, igual para todo mundo, sem recompensa.
+const { linkAvaliacao } = await import("../assets/js/avaliacao-google.js");
+const cfg = fs.readFileSync(new URL("../assets/js/config.js", import.meta.url), "utf8");
+const negocio = { name: "Focinhos Amados", addressLine: "Av. Padre José Maurício, 572", city: "Belo Horizonte/MG" };
+ok("google: sem link cadastrado, abre a loja no Maps", /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Focinhos/.test(linkAvaliacao(negocio)));
+ok("google: usa o link de avaliação cadastrado", linkAvaliacao({ ...negocio, googleReviewUrl: "https://g.page/r/ABC123/review" }) === "https://g.page/r/ABC123/review");
+ok("google: ignora link de outro site", linkAvaliacao({ ...negocio, googleReviewUrl: "https://exemplo.com/x" }).startsWith("https://www.google.com/maps/search/"));
+ok("google: ignora http e javascript:", ["http://g.page/r/x", "javascript:alert(1)"].every((u) => linkAvaliacao({ ...negocio, googleReviewUrl: u }).startsWith("https://www.google.com/maps/search/")));
+ok("google: config tem o campo googleReviewUrl", /googleReviewUrl:/.test(cfg));
+ok("google: tela mostra o botão a todos (sem condição por resposta)", /if \(avaliar\) \{/.test(ui) && !/avaliar[^\n]*(nota|satisf|estrela[s]? [<>])/i.test(ui));
+ok("google: sem recompensa por avaliar", !/desconto|brinde|ganhe|sorteio|cupom/i.test(ui + fs.readFileSync(new URL("../assets/js/pesquisa-cartaz.js", import.meta.url), "utf8") + fs.readFileSync(new URL("../pesquisa-cartaz.html", import.meta.url), "utf8")));
+ok("google: passagem (da mãe) não pede avaliação", !/avaliar/.test(fs.readFileSync(new URL("../assets/js/passagem.js", import.meta.url), "utf8")));
 const robots = fs.readFileSync(new URL("../robots.txt", import.meta.url), "utf8");
 ok("robots.txt esconde a passagem", /Disallow: \/passagem\.html/.test(robots));
 

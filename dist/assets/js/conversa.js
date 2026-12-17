@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function iniciarConversa({ roteiro, titulo, numero, passosTipicos = 10, rascunho = null }) {
+export function iniciarConversa({ roteiro, titulo, numero, passosTipicos = 10, rascunho = null, avaliar = null }) {
   const N = criarNucleo(roteiro);
   const P = roteiro.perguntas;
   const chat = $("chat");
@@ -133,6 +133,22 @@ export function iniciarConversa({ roteiro, titulo, numero, passosTipicos = 10, r
       a.addEventListener("click", () => { $("depois").hidden = false; });
       opcoes.appendChild(a);
     });
+
+    if (avaliar) {
+      // Aparece para TODO mundo, qualquer que tenha sido a resposta: o Google proíbe pedir avaliação só de quem está satisfeito.
+      const g = document.createElement("section");
+      g.className = "cartao avaliar";
+      const t = document.createElement("p");
+      t.textContent = "⭐ Conta pra outros tutores como foi aqui. Boa ou ruim, sua opinião no Google ajuda quem ainda não conhece a loja.";
+      const a = document.createElement("a");
+      a.className = "btn btn-claro btn-largo enviar";
+      a.href = avaliar;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "⭐ Avaliar no Google";
+      g.append(t, a);
+      opcoes.appendChild(g);
+    }
 
     const copiar = botao("Copiar as respostas", "btn btn-claro btn-largo", async () => {
       const texto = msgs.join("\n\n");
