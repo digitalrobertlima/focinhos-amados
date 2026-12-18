@@ -7,6 +7,24 @@
 ![alt text](image-3.png)
 ![alt text](image-4.png)
 
+## 🔗 Páginas do site
+
+Lista viva: página nova entra aqui no mesmo PR.
+
+| Página | Link |
+|---|---|
+| 🏠 Início | https://focinhosamados.com.br/ |
+| ✂️ Agendar banho e tosa | https://focinhosamados.com.br/agendar.html |
+| 🛍️ Delivery | https://focinhosamados.com.br/delivery.html |
+| 🚕 Táxi Dog | https://focinhosamados.com.br/taxi.html |
+| ⭐ Fidelidade | https://focinhosamados.com.br/fidelidade.html |
+| 💬 Sobre | https://focinhosamados.com.br/sobre.html |
+| 📋 Pesquisa dos clientes (termina em "Avaliar no Google") | https://focinhosamados.com.br/pesquisa.html |
+| 🖨️ Cartaz da pesquisa e do Google (imprimir) | https://focinhosamados.com.br/pesquisa-cartaz.html |
+| ⭐ Avaliar a loja no Google | https://g.page/r/CfNTGMbwWANuEBE/review |
+| 🔒 Painel (interno) | https://focinhosamados.com.br/painel.html |
+| 🔒 Passagem de bastão (interna, fora do Google) | https://focinhosamados.com.br/passagem.html |
+
 ## Visão Geral
 Focinhos Amados é um Progressive Web App (PWA) para agendamento de serviços, delivery e Táxi Dog, focado em experiência mobile, performance, acessibilidade e integração com WhatsApp.
 
