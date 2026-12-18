@@ -1,11 +1,15 @@
 
 # Focinhos Amados — Documentação Profissional
 
-![alt text](image-1.png)
-![alt text](image.png)
-![alt text](image-2.png)
-![alt text](image-3.png)
-![alt text](image-4.png)
+| Início | Agendar | Fidelidade | Pesquisa |
+|---|---|---|---|
+| ![Tela inicial](docs/telas/inicio.webp) | ![Agendar banho](docs/telas/agendar.webp) | ![Fidelidade](docs/telas/fidelidade.webp) | ![Pesquisa dos clientes](docs/telas/pesquisa.webp) |
+
+| Delivery | Táxi Dog | Sobre |
+|---|---|---|
+| ![Delivery](docs/telas/delivery.webp) | ![Táxi Dog](docs/telas/taxi.webp) | ![Sobre](docs/telas/sobre.webp) |
+
+<sub>Telas da versão 0.4.4 no celular (390 px).</sub>
 
 ## 🔗 Páginas do site
 
@@ -24,9 +28,6 @@ Lista viva: página nova entra aqui no mesmo PR.
 | ⭐ Avaliar a loja no Google | https://g.page/r/CfNTGMbwWANuEBE/review |
 | 🔒 Painel (interno) | https://focinhosamados.com.br/painel.html |
 | 🔒 Passagem de bastão (interna, fora do Google) | https://focinhosamados.com.br/passagem.html |
-
-## Visão Geral
-Focinhos Amados é um Progressive Web App (PWA) para agendamento de serviços, delivery e Táxi Dog, focado em experiência mobile, performance, acessibilidade e integração com WhatsApp.
 
 ## Visão Geral
 Focinhos Amados é um Progressive Web App (PWA) para agendamento de serviços, delivery e Táxi Dog, focado em experiência mobile, performance, acessibilidade e integração com WhatsApp.
