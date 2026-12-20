@@ -1,5 +1,8 @@
 /* Passagem de bastão: a dona conta como a loja funciona hoje, pergunta por pergunta,
    para o filho assumir a parte administrativa (dez/2026).
+   v2: tira o que os números do Bem Prático já respondem (volume, dia cheio, pagamentos) e
+   pergunta o que só ela sabe: o que cansa, o padrão de qualidade dos freelancers, o táxi dog,
+   como quer receber o salário, quando listar as dívidas, o CNPJ e o combinado de 90 dias.
    Base: o que se perde numa sucessão de pequena empresa familiar é o conhecimento "da cabeça"
    de quem toca o negócio. Este roteiro registra a parte que dá para dizer em palavras, sempre
    pelo que aconteceu de verdade ("a última semana", "o último sábado"); o resto se aprende
@@ -9,13 +12,15 @@
 export const TITULO = "🐾 *Passagem de bastão* — Focinhos Amados";
 export const NUMERO = "5531982313684"; // WhatsApp do Robert, quem recebe a passagem
 
-const DIAS = [
-  { id: "seg", t: "Segunda" }, { id: "ter", t: "Terça" }, { id: "qua", t: "Quarta" },
-  { id: "qui", t: "Quinta" }, { id: "sex", t: "Sexta" }, { id: "sab", t: "Sábado" }, { id: "varia", t: "Varia muito" },
-];
 
-const S1 = "O dia a dia", S2 = "Agenda e clientes", S3 = "Preço e dinheiro", S4 = "Produtos e pessoas",
-  S5 = "WhatsApp e Instagram", S6 = "A passagem";
+const S1 = "O dia a dia", S2 = "Freelancers", S3 = "Clientes e agenda", S4 = "Preço e táxi dog",
+  S5 = "Dinheiro", S6 = "WhatsApp e Instagram", S7 = "A passagem";
+
+const PARTES = [
+  { id: "banho", t: "Dar banho", e: "🛁" }, { id: "secar", t: "Escovar e secar", e: "💨" },
+  { id: "tosar", t: "Tosar", e: "✂️" }, { id: "finalizar", t: "Finalizar", e: "🎀" },
+  { id: "taxi", t: "Táxi dog", e: "🚗" }, { id: "zap", t: "Responder WhatsApp", e: "💬" },
+];
 
 export const roteiro = {
   inicio: "inicio",
@@ -23,181 +28,180 @@ export const roteiro = {
     inicio: {
       fala: [
         "Mãe, esta é a nossa passagem de bastão. 🐾",
-        "Vou perguntar como a loja funciona hoje, uma coisa de cada vez. Responde do jeito que acontece de verdade, não do jeito que devia ser.",
+        "A ideia é eu tirar peso de você, pra você ficar com a tosa e com o que gosta de fazer.",
+        "Os números eu já tirei do Bem Prático. Aqui eu quero saber o que só você sabe.",
         "Leva uns 20 minutos. Qualquer pergunta dá pra pular, e dá pra voltar.",
         "Nada fica salvo na internet. No fim, as respostas vão pro meu WhatsApp.",
       ],
       tipo: "escolha",
       opcoes: [{ id: "bora", t: "Vamos lá", e: "💚" }],
-      prox: "caes_dia",
+      prox: "parte_cansa",
     },
 
     // 1. O dia a dia
+    parte_cansa: {
+      fala: ["Qual parte do trabalho mais te cansa hoje?"],
+      tipo: "escolha", secao: S1, campo: "Parte que mais cansa", opcoes: PARTES, prox: "parte_gosta",
+    },
+    parte_gosta: {
+      fala: ["E qual parte você mais gosta de fazer?"],
+      tipo: "escolha", secao: S1, campo: "Parte que mais gosta", opcoes: PARTES, prox: "tosas_dia",
+    },
+    tosas_dia: {
+      fala: ["Ficando só na tosa, quantas por dia você faz sem se esgotar?"],
+      tipo: "escolha", secao: S1, campo: "Tosas por dia sem se esgotar",
+      opcoes: [{ id: "3", t: "3" }, { id: "4", t: "4" }, { id: "5", t: "5" }, { id: "6", t: "6" }, { id: "porte", t: "Depende do porte" }],
+      prox: "rotina",
+    },
     rotina: {
       fala: ["Me conta como foi o último sábado, do abrir ao fechar."],
       tipo: "texto", secao: S1, campo: "Último sábado", dica: "Ex.: abri 13h30, primeiro cachorro…",
       prox: "cansou",
     },
-    caes_dia: {
-      fala: ["Num dia normal, quantos cachorros você atende?"],
-      tipo: "escolha", secao: S1, campo: "Cachorros por dia",
-      opcoes: [{ id: "ate3", t: "Até 3" }, { id: "4a6", t: "4 a 6" }, { id: "7a9", t: "7 a 9" }, { id: "10+", t: "10 ou mais" }],
-      prox: "dia_cheio",
-    },
-    dia_cheio: {
-      fala: ["Qual dia da semana é o mais cheio?"],
-      tipo: "escolha", secao: S1, campo: "Dia mais cheio", opcoes: DIAS, prox: "dia_vazio",
-    },
-    dia_vazio: {
-      fala: ["E o mais vazio?"],
-      tipo: "escolha", secao: S1, campo: "Dia mais vazio", opcoes: DIAS, prox: "rotina",
-    },
     cansou: {
       fala: ["O que mais te cansou na última semana?"],
-      tipo: "texto", secao: S1, campo: "O que mais cansou", prox: "onde_marca",
+      tipo: "texto", secao: S1, campo: "O que mais cansou", prox: "freela_quem",
     },
 
-    // 2. Agenda e clientes
-    onde_marca: {
-      fala: ["Onde ficam marcados os horários hoje? Pode marcar mais de um."],
-      tipo: "varias", secao: S2, campo: "Horários ficam",
+    // 2. Freelancers
+    freela_quem: {
+      fala: ["Quais freelancers você confia pra trabalhar aqui? Me passa o nome de cada um."],
+      tipo: "texto", secao: S2, campo: "Freelancers de confiança", prox: "freela_dias",
+    },
+    freela_dias: {
+      fala: ["Em quais dias você quer ajuda de freelancer? Pode marcar vários."],
+      tipo: "varias", secao: S2, campo: "Dias com freelancer",
       opcoes: [
-        { id: "bem-pratico", t: "Bem Prático", e: "🗓️" }, { id: "zap", t: "WhatsApp", e: "💬" },
-        { id: "caderno", t: "Caderno", e: "📒" }, { id: "site", t: "Site", e: "📱" }, { id: "cabeca", t: "Na cabeça", e: "🧠" },
+        { id: "qua", t: "Quarta" }, { id: "qui", t: "Quinta" }, { id: "sex", t: "Sexta" },
+        { id: "sab", t: "Sábado" }, { id: "cheio", t: "Só quando lotar" },
       ],
-      prox: "faltas",
+      prox: "banho_bom",
+    },
+    banho_bom: {
+      fala: ["Você é quem aprova o trabalho do freelancer.", "O que um banho precisa ter pra você aprovar?"],
+      tipo: "texto", secao: S2, campo: "Banho aprovado precisa ter", dica: "Ex.: bem seco, ouvido limpo, sem nó…",
+      prox: "freela_nao",
+    },
+    freela_nao: {
+      fala: ["E o que faz você nunca mais chamar um freelancer?"],
+      tipo: "texto", secao: S2, campo: "O que reprova um freelancer", prox: "novos_como",
+    },
+
+    // 3. Clientes e agenda
+    novos_como: {
+      fala: ["Como os clientes novos chegam até a gente? Pode marcar vários."],
+      tipo: "varias", secao: S3, campo: "Clientes novos chegam por",
+      opcoes: [
+        { id: "indicacao", t: "Indicação", e: "🗣️" }, { id: "porta", t: "Passando na porta", e: "🚪" },
+        { id: "loja", t: "Pela loja de baixo", e: "🏬" }, { id: "instagram", t: "Instagram", e: "📸" },
+        { id: "google", t: "Google", e: "🔎" }, { id: "site", t: "Site", e: "📱" }, { id: "nao-sei", t: "Não sei", e: "❓" },
+      ],
+      prox: "sumiu",
+    },
+    sumiu: {
+      fala: ["Lembra de um cliente bom que parou de vir? O que você acha que aconteceu?"],
+      tipo: "texto", secao: S3, campo: "Cliente que sumiu", prox: "faltas",
     },
     faltas: {
       fala: ["Na última semana, quantos clientes marcaram e não vieram?"],
-      tipo: "escolha", secao: S2, campo: "Faltas na última semana",
+      tipo: "escolha", secao: S3, campo: "Faltas na última semana",
       opcoes: [
-        { id: "0", t: "Nenhum", prox: "devendo" }, { id: "1", t: "1" }, { id: "2a3", t: "2 ou 3" }, { id: "4+", t: "4 ou mais" },
+        { id: "0", t: "Nenhum", prox: "mensalistas" }, { id: "1", t: "1" }, { id: "2a3", t: "2 ou 3" }, { id: "4+", t: "4 ou mais" },
       ],
       prox: "faltas_acao",
     },
     faltas_acao: {
       fala: ["E o que você fez?"],
-      tipo: "escolha", secao: S2, campo: "O que fez com as faltas",
+      tipo: "escolha", secao: S3, campo: "O que fez com as faltas",
       opcoes: [{ id: "nada", t: "Nada" }, { id: "msg", t: "Mandei mensagem" }, { id: "remarquei", t: "Remarquei" }, { id: "cobrei", t: "Cobrei" }],
-      prox: "devendo",
+      prox: "mensalistas",
     },
-    devendo: {
-      fala: ["Tem cliente te devendo agora?"],
-      tipo: "escolha", secao: S2, campo: "Clientes devendo",
-      opcoes: [
-        { id: "nao", t: "Não" }, { id: "ate100", t: "Sim, até R$ 100" },
-        { id: "100a500", t: "Sim, de R$ 100 a R$ 500" }, { id: "500+", t: "Sim, mais de R$ 500" },
-      ],
-      prox: "fieis",
-    },
-    fieis: {
-      fala: ["Quantos clientes vêm todo mês, mais ou menos?"],
-      tipo: "escolha", secao: S2, campo: "Clientes de todo mês",
-      opcoes: [{ id: "ate10", t: "Até 10" }, { id: "11a30", t: "11 a 30" }, { id: "31a60", t: "31 a 60" }, { id: "60+", t: "Mais de 60" }, { id: "nao-sei", t: "Não sei" }],
-      prox: "sumiu",
-    },
-    sumiu: {
-      fala: ["Lembra de um cliente bom que parou de vir? O que você acha que aconteceu?"],
-      tipo: "texto", secao: S2, campo: "Cliente que sumiu", prox: "preco_como",
+    mensalistas: {
+      fala: ["Quais clientes pagam no fim do mês, que nem a Aline?"],
+      tipo: "texto", secao: S3, campo: "Clientes que pagam por mês", prox: "preco_mudou",
     },
 
-    // 3. Preço e dinheiro
+    // 4. Preço e táxi dog
+    preco_mudou: {
+      fala: ["Quais preços você mudou agora no fim do ano?"],
+      tipo: "texto", secao: S4, campo: "Preços que mudaram", dica: "Ex.: banho P de 60 pra 65…", prox: "preco_como",
+    },
     preco_como: {
       fala: ["Como você decide o preço de um banho?"],
-      tipo: "texto", secao: S3, campo: "Como decide o preço", dica: "Ex.: pelo porte, pelo pelo, pelo vídeo…", prox: "preco_ultimo",
+      tipo: "texto", secao: S4, campo: "Como decide o preço", dica: "Ex.: pelo porte, pelo pelo, pelo vídeo…", prox: "taxi_quem",
     },
-    preco_ultimo: {
-      fala: ["Quando foi a última vez que você mudou os preços?"],
-      tipo: "escolha", secao: S3, campo: "Última mudança de preço",
-      opcoes: [{ id: "ano", t: "Esse ano" }, { id: "passado", t: "Ano passado" }, { id: "antes", t: "Faz mais tempo" }, { id: "nunca", t: "Nunca mudei" }],
-      prox: "recebe",
-    },
-    recebe: {
-      fala: ["Como os clientes pagam? Pode marcar mais de um."],
-      tipo: "varias", secao: S3, campo: "Clientes pagam com",
-      opcoes: [{ id: "pix", t: "Pix", e: "⚡" }, { id: "dinheiro", t: "Dinheiro", e: "💵" }, { id: "cartao", t: "Cartão", e: "💳" }, { id: "fiado", t: "Fiado", e: "📒" }],
-      prox: "anota",
-    },
-    anota: {
-      fala: ["Onde você anota o que entra e o que sai?"],
-      tipo: "escolha", secao: S3, campo: "Anota entradas e saídas em",
-      opcoes: [{ id: "caderno", t: "Caderno" }, { id: "planilha", t: "Planilha" }, { id: "banco", t: "App do banco" }, { id: "cabeca", t: "Na cabeça" }, { id: "nao", t: "Não anoto" }],
+    taxi_quem: {
+      fala: ["A partir de janeiro, quem dirige o táxi dog?"],
+      tipo: "escolha", secao: S4, campo: "Quem dirige o táxi dog",
+      opcoes: [{ id: "mae", t: "Eu continuo" }, { id: "robert", t: "O Robert" }, { id: "reveza", t: "A gente reveza" }, { id: "nao-sei", t: "Ainda não sei" }],
       prox: "separado",
     },
+
+    // 5. Dinheiro
     separado: {
-      fala: ["O dinheiro da loja fica separado do seu?"],
-      tipo: "escolha", secao: S3, campo: "Dinheiro da loja separado",
+      fala: ["O dinheiro da loja fica separado do seu hoje?"],
+      tipo: "escolha", secao: S5, campo: "Dinheiro da loja separado",
       opcoes: [{ id: "sim", t: "Sim" }, { id: "mais-ou-menos", t: "Mais ou menos" }, { id: "nao", t: "Não" }],
-      prox: "sobrou",
+      prox: "salario_forma",
     },
-    sobrou: {
-      fala: ["Você sabe quanto sobrou no mês passado, depois de pagar tudo?"],
-      tipo: "escolha", secao: S3, campo: "Sabe quanto sobrou no mês",
-      opcoes: [{ id: "sim", t: "Sei certinho" }, { id: "mais-ou-menos", t: "Mais ou menos" }, { id: "nao", t: "Não sei" }],
-      prox: "contas",
-    },
-    contas: {
-      fala: ["Quais contas a loja paga todo mês? Pode marcar várias."],
-      tipo: "varias", secao: S3, campo: "Contas do mês",
-      opcoes: [
-        { id: "aluguel", t: "Aluguel" }, { id: "luz", t: "Luz" }, { id: "agua", t: "Água" }, { id: "internet", t: "Internet" },
-        { id: "produtos", t: "Produtos" }, { id: "freela", t: "Freelancer" }, { id: "maquininha", t: "Maquininha" },
-        { id: "sistema", t: "Sistema (Bem Prático)" }, { id: "outras", t: "Outras" },
+    salario_forma: {
+      fala: [
+        "A ideia é a loja te pagar um salário fixo, que é só seu, pra gastar como quiser.",
+        "Como você prefere receber?",
       ],
-      prox: "fornecedor",
+      tipo: "escolha", secao: S5, campo: "Salário: como prefere receber",
+      opcoes: [{ id: "semana", t: "Toda semana" }, { id: "quinzena", t: "A cada 15 dias" }, { id: "mes", t: "Uma vez por mês" }],
+      prox: "salario_valor",
+    },
+    salario_valor: {
+      fala: ["Quanto precisa cair na sua conta por mês, só pra você?"],
+      tipo: "texto", secao: S5, campo: "Salário que ela precisa", dica: "Sem contar o carro e o plano de saúde, que a loja paga.",
+      prox: "dividas_quando",
+    },
+    dividas_quando: {
+      fala: ["Quando a gente senta junto pra listar as dívidas, sem pressa?"],
+      tipo: "escolha", secao: S5, campo: "Listar as dívidas juntos",
+      opcoes: [
+        { id: "semana", t: "Essa semana" }, { id: "proxima", t: "Semana que vem" },
+        { id: "janeiro", t: "Depois das festas" }, { id: "conversar", t: "Quero conversar antes" },
+      ],
+      prox: "cnpj",
+    },
+    cnpj: {
+      fala: ["Sobre o CNPJ com o Edson, o que você prefere?"],
+      tipo: "escolha", secao: S5, campo: "CNPJ com o Edson",
+      opcoes: [
+        { id: "igual", t: "Deixar como está" }, { id: "contador", t: "Ver com o contador" },
+        { id: "novo", t: "Abrir um novo" }, { id: "conversar", t: "Quero conversar antes" },
+      ],
+      prox: "contador",
+    },
+    contador: {
+      fala: ["Quem é o contador da loja, e como eu falo com ele?"],
+      tipo: "texto", secao: S5, campo: "Contador", prox: "whats_tempo",
     },
 
-    // 4. Produtos e pessoas
-    fornecedor: {
-      fala: ["De quem você compra shampoo, perfume e o resto? De quanto em quanto tempo?"],
-      tipo: "texto", secao: S4, campo: "Compras de produto", prox: "faltou_prod",
-    },
-    faltou_prod: {
-      fala: ["No último mês, faltou algum produto no meio do trabalho?"],
-      tipo: "escolha", secao: S4, campo: "Faltou produto no mês",
-      opcoes: [{ id: "nao", t: "Não" }, { id: "uma", t: "Sim, uma vez" }, { id: "varias", t: "Sim, mais de uma vez" }],
-      prox: "freela",
-    },
-    freela: {
-      fala: ["Você chama freelancer?"],
-      tipo: "escolha", secao: S4, campo: "Freelancer",
-      opcoes: [
-        { id: "nao", t: "Não chamo", prox: "whats_quem" }, { id: "cheio", t: "Só nos dias cheios" }, { id: "semana", t: "Toda semana" },
-      ],
-      prox: "freela_como",
-    },
-    freela_como: {
-      fala: ["Como funciona: quem chama, quanto paga e como combina?"],
-      tipo: "texto", secao: S4, campo: "Como funciona o freelancer", prox: "whats_quem",
-    },
-
-    // 5. WhatsApp e Instagram
-    whats_quem: {
-      fala: ["Quem responde o WhatsApp da loja?"],
-      tipo: "escolha", secao: S5, campo: "Quem responde o WhatsApp",
-      opcoes: [{ id: "eu", t: "Só eu" }, { id: "dupla", t: "Eu e outra pessoa" }, { id: "ninguem", t: "Ninguém fixo" }],
-      prox: "whats_tempo",
-    },
+    // 6. WhatsApp e Instagram
     whats_tempo: {
-      fala: ["Quanto tempo um cliente espera pela resposta, normalmente?"],
-      tipo: "escolha", secao: S5, campo: "Tempo de resposta",
+      fala: ["Quanto tempo um cliente espera pela resposta no WhatsApp, normalmente?"],
+      tipo: "escolha", secao: S6, campo: "Tempo de resposta",
       opcoes: [{ id: "minutos", t: "Minutos" }, { id: "horas", t: "Algumas horas" }, { id: "dia", t: "Só no outro dia" }, { id: "fica", t: "Às vezes fica sem resposta" }],
       prox: "insta",
     },
     insta: {
       fala: ["Quando foi o último post no Instagram?"],
-      tipo: "escolha", secao: S5, campo: "Último post no Instagram",
+      tipo: "escolha", secao: S6, campo: "Último post no Instagram",
       opcoes: [{ id: "semana", t: "Essa semana" }, { id: "mes", t: "Esse mês" }, { id: "meses", t: "Faz meses" }, { id: "nao-lembro", t: "Não lembro" }],
       prox: "acessos",
     },
 
-    // 6. A passagem
+    // 7. A passagem
     acessos: {
       fala: [
         "Agora a passagem. Senha nunca se digita aqui: me passa pessoalmente.",
         "Quais acessos você vai me passar? Pode marcar vários.",
       ],
-      tipo: "varias", secao: S6, campo: "Acessos que vai passar",
+      tipo: "varias", secao: S7, campo: "Acessos que vai passar",
       opcoes: [
         { id: "bem-pratico", t: "Bem Prático", e: "🗓️" }, { id: "instagram", t: "Instagram", e: "📸" },
         { id: "zap", t: "WhatsApp Business", e: "💬" }, { id: "maquininha", t: "Maquininha ou banco", e: "💳" },
@@ -207,30 +211,45 @@ export const roteiro = {
     },
     primeiro: {
       fala: ["Se eu cuidar de uma coisa só a partir de amanhã, qual tira mais peso de você?"],
-      tipo: "escolha", secao: S6, campo: "Primeira coisa que eu assumo",
+      tipo: "escolha", secao: S7, campo: "Primeira coisa que eu assumo",
       opcoes: [
-        { id: "agenda", t: "Agenda e WhatsApp", e: "💬" }, { id: "cobranca", t: "Cobrança e faltas", e: "🧾" },
-        { id: "compras", t: "Compra de produtos", e: "📦" }, { id: "instagram", t: "Instagram", e: "📸" },
+        { id: "agenda", t: "Agenda e WhatsApp", e: "💬" }, { id: "freela", t: "Chamar e pagar freelancer", e: "🧑‍🤝‍🧑" },
+        { id: "cobranca", t: "Cobrança e faltas", e: "🧾" }, { id: "instagram", t: "Instagram", e: "📸" },
         { id: "dinheiro", t: "Contas e dinheiro", e: "💰" }, { id: "outra", t: "Outra coisa", e: "❓" },
       ],
       prox: "decidir",
     },
     decidir: {
       fala: ["O que você quer continuar decidindo sozinha? Pode marcar vários."],
-      tipo: "varias", secao: S6, campo: "Continua decidindo sozinha",
+      tipo: "varias", secao: S7, campo: "Continua decidindo sozinha",
       opcoes: [
-        { id: "precos", t: "Preços" }, { id: "horarios", t: "Horários" }, { id: "pessoas", t: "Quem trabalha" },
-        { id: "compras", t: "Compras" }, { id: "clientes", t: "Tudo de cliente" }, { id: "nada", t: "Nada, pode assumir" },
+        { id: "tosa", t: "Tudo da tosa" }, { id: "qualidade", t: "Se o freelancer serve" }, { id: "precos", t: "Preços" },
+        { id: "horarios", t: "Meus horários" }, { id: "compras", t: "Compras" }, { id: "nada", t: "Nada, pode assumir" },
+      ],
+      prox: "teste",
+    },
+    teste: {
+      fala: ["Combinamos testar assim por 90 dias e depois rever juntos?"],
+      tipo: "escolha", secao: S7, campo: "Teste de 90 dias",
+      opcoes: [{ id: "sim", t: "Combinado", e: "🤝" }, { id: "conversar", t: "Quero conversar antes", e: "💬" }],
+      prox: "reuniao",
+    },
+    reuniao: {
+      fala: ["Toda semana a gente conversa meia hora sobre os números. Qual dia é melhor?"],
+      tipo: "escolha", secao: S7, campo: "Conversa da semana",
+      opcoes: [
+        { id: "seg", t: "Segunda" }, { id: "ter", t: "Terça" }, { id: "qua", t: "Quarta" },
+        { id: "qui", t: "Quinta" }, { id: "dom", t: "Domingo" }, { id: "varia", t: "A gente combina" },
       ],
       prox: "nao_mudar",
     },
     nao_mudar: {
       fala: ["O que os clientes mais elogiam, que eu não posso estragar?"],
-      tipo: "texto", secao: S6, campo: "Não pode estragar", prox: "preocupa",
+      tipo: "texto", secao: S7, campo: "Não pode estragar", prox: "preocupa",
     },
     preocupa: {
       fala: ["Tem alguma coisa que te preocupa nessa passagem?"],
-      tipo: "texto", secao: S6, campo: "O que preocupa", prox: "fim",
+      tipo: "texto", secao: S7, campo: "O que preocupa", prox: "fim",
     },
     fim: {
       fala: [
