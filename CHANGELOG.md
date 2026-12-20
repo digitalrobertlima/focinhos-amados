@@ -1,3 +1,7 @@
+## 0.4.5
+- Passagem de bastão, versão 2: saem as perguntas que os números do Bem Prático já respondem (cachorros por dia, dia mais cheio, formas de pagamento, contas do mês, quem deve). Entram perguntas que só a dona sabe responder: que parte do trabalho cansa e qual ela gosta, quantas tosas por dia ela faz sem se esgotar, quais freelancers ela confia e o que faz um banho ser aprovado por ela, como chegam os clientes novos, quem paga no fim do mês, preços que mudaram, quem dirige o táxi dog, como prefere receber o salário fixo e quanto precisa, quando listar as dívidas juntos, o CNPJ com o ex-sócio, o contador, o teste de 90 dias e o dia da conversa semanal.
+- "O que você quer continuar decidindo" agora inclui "Tudo da tosa" e "Se o freelancer serve".
+
 ## 0.4.4
 - Fim da pesquisa e cartaz: botão "⭐ Avaliar no Google" (aparece para todo mundo, qualquer que tenha sido a resposta, sem prêmio) e segundo QR no cartaz. O link vem de `business.googleReviewUrl` (`assets/js/config.js`); vazio = abre a ficha da loja no Google Maps.
 - Nova página `pesquisa.html`: pesquisa com os clientes em forma de conversa, uma pergunta por vez, com botões grandes. Pergunta sobre fatos recentes (a última vez, o último mês), nunca "você usaria?". Não pede nome. As respostas só saem se o cliente tocar em "Mandar no WhatsApp" (vai para o WhatsApp da loja).
