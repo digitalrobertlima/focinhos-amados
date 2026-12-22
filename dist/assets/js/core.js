@@ -143,6 +143,12 @@
     return `https://wa.me/${n}?text=${encodeURIComponent(texto || '')}`;
   }
 
+  /* iPhone: abrir em outra aba (target=_blank) pode não fazer nada dentro do Instagram/Facebook ou no app instalado.
+     Na mesma aba o iOS entrega o link direto ao WhatsApp. */
+  function abrirZapNoIphone(a) { if (ehIOS()) a.removeAttribute('target'); }
+  /* Plano B do iPhone: chama o aplicativo do WhatsApp direto, sem passar pelo site wa.me. */
+  const linkZapApp = (url) => url.replace(/^https:\/\/wa\.me\/(\d+)\?/, 'whatsapp://send?phone=$1&');
+
   /* Arquivo .ics para "Salvar na minha agenda" (compromisso ativo) */
   function baixarIcs({ dia, hora, titulo, descricao, minutos = 120 }) {
     const d = lerYmd(dia); if (!d) return;
@@ -243,6 +249,7 @@
     document.querySelectorAll('[data-tel]').forEach((a) => { const t = (b.phones && b.phones.landline || '').replace(/[^\d+]/g, ''); if (t) a.href = `tel:${t}`; });
     document.querySelectorAll('[data-zap]').forEach((a) => {
       a.href = linkZap('Olá! Vim pelo site da Focinhos Amados 🐾');
+      abrirZapNoIphone(a);
       a.addEventListener('click', () => medir('contato_whatsapp'));
     });
   }
@@ -299,7 +306,7 @@
 
   global.FA = {
     $, byId, esc, vibrar, reduzMovimento, config, perfil, agenda, ymd, lerYmd, dataLonga, DIAS, DIAS_CURTOS, MESES,
-    estadoLoja, rotuloHorario, urlRota, linkZap, medir, baixarIcs, oferecerInstalacao, podeInstalar, instalado, bolhas, confete,
+    estadoLoja, rotuloHorario, urlRota, linkZap, linkZapApp, abrirZapNoIphone, ehIOS, medir, baixarIcs, oferecerInstalacao, podeInstalar, instalado, bolhas, confete,
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })(window);

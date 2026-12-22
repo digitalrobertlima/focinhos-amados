@@ -497,6 +497,49 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
     }
   });
 
+  await caso('iPhone: WhatsApp abre na mesma aba e tem plano B; no Android nada muda', async () => {
+    const ver = async (ua) => {
+      const p2 = await browser.newPage();
+      try {
+        await p2.setUserAgent(ua);
+        await p2.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+        await p2.setRequestInterception(true);
+        p2.on('request', (r) => (r.url().startsWith(BASE) ? r.continue() : r.abort()));
+        await p2.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+        await p2.goto(BASE + '/', { waitUntil: 'load' });
+        await p2.waitForFunction(() => window.FA && FA.pronto);
+        const casa = await p2.$eval('[data-zap]', (a) => ({ alvo: a.getAttribute('target'), href: a.href }));
+        await p2.evaluate(() => localStorage.clear());
+        await p2.goto(BASE + '/agendar.html?novo=1', { waitUntil: 'load' });
+        await p2.waitForFunction(() => window.__faAgendar && window.__faAgendar.tela() === 'nome');
+        const espera = (id) => p2.waitForFunction((x) => window.__faAgendar.tela() === x && document.querySelector(`.wz-tela[data-tela="${x}"]`), { timeout: 5000 }, id);
+        const toca = (t) => p2.evaluate((t) => { const tl = [...document.querySelectorAll('.wz-tela')].pop(); [...tl.querySelectorAll('button')].find((b) => b.textContent.includes(t)).click(); }, t);
+        await p2.type('#f-nome', 'Thor & Cia'); await p2.click('#wz-continuar');
+        await espera('especie'); await toca('Cachorro'); await espera('porte'); await toca('Médio'); await espera('pelo'); await toca('Curto');
+        await espera('temperamento'); await toca('Manso'); await espera('servico'); await toca('Só cortar a unha');
+        await espera('saude'); await toca('Não'); await espera('outroPet'); await toca('Não, só');
+        await espera('dia'); await p2.click('[aria-label="Próximos dias"] [data-dia]:nth-child(2)'); await espera('hora'); await p2.click('[data-hora]');
+        await espera('vem'); await toca('Eu levo'); await espera('tutorNome'); await p2.type('#f-tutor', 'Ana'); await p2.click('#wz-continuar');
+        await espera('tutorTel'); await p2.type('#f-tel', '31988887777'); await p2.click('#wz-continuar');
+        await espera('revisao'); await p2.click('#wz-continuar'); await espera('final');
+        const fim = await p2.evaluate(() => {
+          const z = document.getElementById('btn-zap'); const b = document.getElementById('zap-plano-b');
+          const antes = b && b.hidden; z.addEventListener('click', (e) => e.preventDefault()); z.click();
+          const app = document.getElementById('btn-zap-app');
+          return { alvo: z.getAttribute('target'), antes, depois: b && b.hidden, app: app && app.href, web: z.href };
+        });
+        return { casa, fim };
+      } finally { await p2.close(); }
+    };
+    const iphone = await ver('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1');
+    certo(iphone.casa.alvo === null && iphone.casa.href.startsWith('https://wa.me/5531982339672?text='), 'início: ' + JSON.stringify(iphone.casa));
+    certo(iphone.fim.alvo === null && iphone.fim.antes === true && iphone.fim.depois === false, 'final: ' + JSON.stringify(iphone.fim));
+    const texto = (u) => new URL(u).searchParams.get('text');
+    certo(iphone.fim.app.startsWith('whatsapp://send?phone=5531982339672&text=') && texto(iphone.fim.app) === texto(iphone.fim.web) && texto(iphone.fim.web).includes('Thor & Cia'), 'plano B: ' + iphone.fim.app);
+    const android = await ver('Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36');
+    certo(android.casa.alvo === '_blank' && android.fim.alvo === '_blank' && android.fim.app === null, 'Android mudou: ' + JSON.stringify(android));
+  });
+
   await caso('sem erros de JavaScript em nenhuma página', async () => {
     certo(errosConsole.length === 0, errosConsole.join('\n'));
   });

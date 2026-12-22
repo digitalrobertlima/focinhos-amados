@@ -1,3 +1,7 @@
+## 0.4.8
+- iPhone: os botões do WhatsApp abrem na mesma aba, porque abrir outra aba pode não funcionar dentro do Instagram/Facebook ou no app instalado. No fim do agendamento, depois do toque, aparece "O WhatsApp não abriu? Toque aqui", que chama o aplicativo direto. Android e computador não mudam.
+- O número do WhatsApp (início e sobre) já funciona antes de a página terminar de carregar.
+
 ## 0.4.7
 - Medição para o Google Ads: tocar em "Enviar no WhatsApp" no fim do agendamento avisa `agendar_whatsapp`; tocar no número do WhatsApp (início e sobre) avisa `contato_whatsapp`. Vai só o nome do evento, sem dado do cliente ou do pet. Os nomes são usados no Tag Manager: não renomear.
 
