@@ -9,7 +9,7 @@ const puppeteer = require('puppeteer');
 const raiz = process.env.RAIZ ? path.resolve(process.env.RAIZ) : path.resolve(__dirname, '..'); // RAIZ=dist testa o build
 const PORTA = 8123;
 const BASE = `http://localhost:${PORTA}`;
-const TIPOS = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const TIPOS = { '.html': 'text/html', '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 
 function servir() {
   return new Promise((ok) => {
@@ -143,7 +143,7 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
     await page.click('#btn-outra-data');
     const alvo = await page.evaluate(() => {
       const d = new Date(); d.setDate(d.getDate() + 10); const dom = new Date(d); while (dom.getDay() !== 0) dom.setDate(dom.getDate() + 1);
-      while (d.getDay() === 0) d.setDate(d.getDate() + 1);
+      while (d.getDay() === 0 || (window.CONFIG.booking.closedDates || []).includes(FA.ymd(d))) d.setDate(d.getDate() + 1);
       const inp = document.getElementById('f-data');
       inp.value = FA.ymd(dom); inp.dispatchEvent(new Event('change'));
       const erro = document.getElementById('data-erro').textContent;
@@ -460,6 +460,27 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
   await caso('link antigo delivery.html leva ao início', async () => {
     await page.goto(BASE + '/delivery.html', { waitUntil: 'networkidle0' });
     await page.waitForFunction(() => document.body.dataset.page === 'inicio', { timeout: 4000 });
+  });
+
+  await caso('tag do Google: uma por página pública, nenhuma nas internas, CSP não bloqueia', async () => {
+    const pedidos = [];
+    const anota = (r) => { if (r.url().includes('googletagmanager.com')) pedidos.push(r.url()); };
+    page.on('request', anota);
+    const ler = async (p) => {
+      pedidos.length = 0;
+      await page.goto(`${BASE}/${p}.html`, { waitUntil: 'networkidle0' });
+      return page.evaluate(() => ({ tags: document.querySelectorAll('script[src*="googletagmanager.com"]').length, js: (window.dataLayer || []).filter((a) => a[0] === 'js').length }));
+    };
+    for (const p of ['index', 'agendar', 'sobre', 'fidelidade', '404']) {
+      const r = await ler(p);
+      certo(r.tags === 1 && r.js === 1, `${p}: ${JSON.stringify(r)}`);
+      certo(pedidos.length === 1 && pedidos[0] === 'https://www.googletagmanager.com/gtm.js?id=GTM-KLCQPZQS', `${p}: pedidos ${pedidos.join()}`);
+    }
+    for (const p of ['painel', 'passagem', 'pesquisa', 'pesquisa-cartaz']) {
+      const r = await ler(p);
+      certo(r.tags === 0 && r.js === 0 && pedidos.length === 0, `${p} não pode ter a tag`);
+    }
+    page.off('request', anota);
   });
 
   await caso('sem erros de JavaScript em nenhuma página', async () => {

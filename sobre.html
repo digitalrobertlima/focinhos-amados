@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.facebook.com; connect-src 'self' https://viacep.com.br https://www.facebook.com https://connect.facebook.net; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com https://www.google.com.br; connect-src 'self' https://viacep.com.br https://www.facebook.com https://connect.facebook.net https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com https://www.google.com.br https://ad.doubleclick.net; frame-src https://www.googletagmanager.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KLCQPZQS"></script>
+  <script src="assets/js/google-tag.js?v=0.4.6"></script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Sobre • Focinhos Amados</title>
   <meta name="description" content="Amor, higiene e segurança em cada banho. Conheça a Focinhos Amados, em Belo Horizonte.">
@@ -19,7 +21,7 @@
   <meta property="og:image" content="assets/img/pwa-512.png">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
-  <link rel="stylesheet" href="assets/css/app.css?v=0.4.5">
+  <link rel="stylesheet" href="assets/css/app.css?v=0.4.6">
 </head>
 <body data-page="sobre">
   <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -60,13 +62,13 @@
         <a class="btn btn-claro btn-largo mapa-btn" data-rota href="https://www.google.com/maps/dir/?api=1&amp;destination=-19.953147097101922,-43.993680031948806" target="_blank" rel="noopener">Ver rota no mapa</a></div>
       <div class="cartao" id="privacidade"><h2 class="secao-titulo" style="margin-top:0">Privacidade e segurança</h2>
         <p>Os dados do agendamento ficam <b>só no seu celular</b> e vão para a gente apenas quando você toca em enviar no WhatsApp. Não pedimos senha nem dados de cartão no site.</p>
-        <p style="margin-top:8px">O site usa o Meta Pixel para medir anúncios e consulta o CEP no ViaCEP quando você usa o Táxi Dog.</p>
+        <p style="margin-top:8px">O site usa o Meta Pixel e a tag do Google para medir anúncios e consulta o CEP no ViaCEP quando você usa o Táxi Dog.</p>
         <button type="button" class="btn btn-claro btn-largo" id="btn-esquecer" style="margin-top:14px">Apagar meus dados deste celular</button>
         <p class="muted pequeno" id="esquecido" role="status" style="margin-top:8px"></p></div>
     </section>
     <footer class="rodape">
       <p>Focinhos Amados · <span data-bind="cidade">Belo Horizonte/MG</span></p>
-      <p><a href="sobre.html#privacidade">Privacidade</a> · versão <span data-bind="versao">v0.4.5</span></p>
+      <p><a href="sobre.html#privacidade">Privacidade</a> · versão <span data-bind="versao">v0.4.6</span></p>
     </footer>
   </main>
   <nav class="abas" aria-label="Menu principal">
@@ -77,10 +79,10 @@
       <li><a href="sobre.html" data-aba="sobre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg>Sobre</a></li>
     </ul>
   </nav>
-  <script src="assets/js/pixel.js?v=0.4.5" defer></script>
-  <script src="assets/js/ilustracoes.js?v=0.4.5" defer></script>
-  <script src="assets/js/config.js?v=0.4.5" defer></script>
-  <script src="assets/js/core.js?v=0.4.5" defer></script>
-  <script src="assets/js/sobre.js?v=0.4.5" defer></script>
+  <script src="assets/js/pixel.js?v=0.4.6" defer></script>
+  <script src="assets/js/ilustracoes.js?v=0.4.6" defer></script>
+  <script src="assets/js/config.js?v=0.4.6" defer></script>
+  <script src="assets/js/core.js?v=0.4.6" defer></script>
+  <script src="assets/js/sobre.js?v=0.4.6" defer></script>
 </body>
 </html>
