@@ -180,8 +180,11 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
     certo(await page.$('#btn-ics'), 'sem botão de agenda');
     certo(!(await page.$('#btn-pix')), 'Pix apareceu sem chave configurada');
     certo((await page.evaluate(() => FA.agenda.proximo())) === null, 'horário não enviado não pode aparecer como próximo');
+    const eventos = () => page.evaluate(() => window.dataLayer.filter((e) => /_whatsapp$/.test(e.event || '')));
+    certo((await eventos()).length === 0, 'mediu agendamento antes do toque no WhatsApp');
     await page.evaluate(() => { const a = document.getElementById('btn-zap'); a.addEventListener('click', (e) => e.preventDefault(), { once: true }); a.click(); });
     certo((await page.evaluate(() => FA.agenda.proximo())) !== null, 'depois de enviar, vira próximo horário');
+    certo(JSON.stringify(await eventos()) === '[{"event":"agendar_whatsapp"}]', 'evento do Google: ' + JSON.stringify(await eventos()));
     return { tamanhoMensagem: href.length };
   });
 
@@ -481,6 +484,17 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
       certo(r.tags === 0 && r.js === 0 && pedidos.length === 0, `${p} não pode ter a tag`);
     }
     page.off('request', anota);
+  });
+
+  await caso('medição: tocar no número do WhatsApp avisa contato_whatsapp, sem dado do cliente', async () => {
+    for (const p of ['index', 'sobre']) {
+      await page.goto(`${BASE}/${p}.html`, { waitUntil: 'networkidle0' });
+      const r = await page.evaluate(() => {
+        const a = document.querySelector('[data-zap]'); a.addEventListener('click', (e) => e.preventDefault()); a.click();
+        return JSON.stringify(window.dataLayer.filter((e) => /_whatsapp$/.test(e.event || '')));
+      });
+      certo(r === '[{"event":"contato_whatsapp"}]', `${p}: ${r}`);
+    }
   });
 
   await caso('sem erros de JavaScript em nenhuma página', async () => {

@@ -241,7 +241,15 @@
     document.querySelectorAll('[data-bind]').forEach((el) => { const v = map[el.dataset.bind]; if (v) el.textContent = v; });
     document.querySelectorAll('[data-rota]').forEach((a) => { a.href = urlRota(); });
     document.querySelectorAll('[data-tel]').forEach((a) => { const t = (b.phones && b.phones.landline || '').replace(/[^\d+]/g, ''); if (t) a.href = `tel:${t}`; });
-    document.querySelectorAll('[data-zap]').forEach((a) => { a.href = linkZap('Olá! Vim pelo site da Focinhos Amados 🐾'); });
+    document.querySelectorAll('[data-zap]').forEach((a) => {
+      a.href = linkZap('Olá! Vim pelo site da Focinhos Amados 🐾');
+      a.addEventListener('click', () => medir('contato_whatsapp'));
+    });
+  }
+  /* Avisa a tag do Google que algo aconteceu. Só o nome do evento: nunca mandar dado do cliente ou do pet.
+     Em página sem a tag (painel), não faz nada. Os nomes são usados nos acionadores do Tag Manager: não renomear. */
+  function medir(evento) {
+    if (Array.isArray(global.dataLayer)) global.dataLayer.push({ event: evento });
   }
   function registrarSW() {
     if (!('serviceWorker' in navigator)) return;
@@ -291,7 +299,7 @@
 
   global.FA = {
     $, byId, esc, vibrar, reduzMovimento, config, perfil, agenda, ymd, lerYmd, dataLonga, DIAS, DIAS_CURTOS, MESES,
-    estadoLoja, rotuloHorario, urlRota, linkZap, baixarIcs, oferecerInstalacao, podeInstalar, instalado, bolhas, confete,
+    estadoLoja, rotuloHorario, urlRota, linkZap, medir, baixarIcs, oferecerInstalacao, podeInstalar, instalado, bolhas, confete,
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })(window);
