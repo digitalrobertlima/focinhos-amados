@@ -614,7 +614,8 @@
         <span class="quando">${quem} · ${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}</span>
         <ol class="passos">
           <li id="passo-zap"><h3>Envie a ficha no WhatsApp</h3><p>Ela já vai prontinha. É só tocar em enviar.</p>
-            <a class="btn btn-zap" id="btn-zap" href="${esc(FA.linkZap(mensagemZap()))}" target="_blank" rel="noopener">Enviar no WhatsApp</a></li>
+            <a class="btn btn-zap" id="btn-zap" href="${esc(FA.linkZap(mensagemZap()))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+            ${FA.ehIOS() ? `<p id="zap-plano-b" hidden><a class="btn-texto" id="btn-zap-app" href="${esc(FA.linkZapApp(FA.linkZap(mensagemZap())))}">O WhatsApp não abriu? Toque aqui</a></p>` : ''}</li>
           ${!pedeVideo() ? '' : `<li><h3>Mande um vídeo ${S.pets.length > 1 ? 'dos pets' : (ehGato(0) ? 'da ' : 'do ') + quem}</h3><p>Pelo menos 1 minuto, mostrando o pelo de perto e o jeitinho no dia a dia. Com ele a gente vê o tempo de banho e passa o valor certinho.</p></li>`}
           ${chave ? `<li><h3>Garanta o horário com o sinal</h3><p>${esc(pay.depositNote || 'O sinal é descontado do valor final.')}</p>
             <div class="pix"><span class="pequeno muted">Chave Pix${pay.pixKeyType ? ' (' + esc(pay.pixKeyType) + ')' : ''}${pay.pixHolder ? ' · ' + esc(pay.pixHolder) : ''}</span>
@@ -625,7 +626,10 @@
         <p style="margin-top:18px"><a class="btn-texto" href="./">Voltar ao início</a></p>
       </div>`,
       ligar(tela) {
-        tela.querySelector('#btn-zap').addEventListener('click', () => {
+        const zap = tela.querySelector('#btn-zap');
+        FA.abrirZapNoIphone(zap);
+        zap.addEventListener('click', () => {
+          const planoB = tela.querySelector('#zap-plano-b'); if (planoB) planoB.hidden = false;
           tela.querySelector('#passo-zap').classList.add('feito');
           FA.agenda.marcarEnviado(criadoEm);
           if (window.fbq) { try { window.fbq('track', 'Schedule'); } catch (_) { /* ok */ } }
