@@ -1,3 +1,8 @@
+## 0.4.6
+- Tag do Google (Google Ads, `GTM-KLCQPZQS`) nas páginas públicas: início, agendar, sobre, fidelidade e 404. Fica fora do painel, da passagem de bastão e das pesquisas.
+- A política de segurança (CSP) dessas páginas agora libera os endereços do Google Ads, sem `'unsafe-inline'`.
+- Texto de privacidade em `sobre.html` cita a tag do Google.
+
 ## 0.4.5
 - Passagem de bastão, versão 2: saem as perguntas que os números do Bem Prático já respondem (cachorros por dia, dia mais cheio, formas de pagamento, contas do mês, quem deve). Entram perguntas que só a dona sabe responder: que parte do trabalho cansa e qual ela gosta, quantas tosas por dia ela faz sem se esgotar, quais freelancers ela confia e o que faz um banho ser aprovado por ela, como chegam os clientes novos, quem paga no fim do mês, preços que mudaram, quem dirige o táxi dog, como prefere receber o salário fixo e quanto precisa, quando listar as dívidas juntos, o CNPJ com o ex-sócio, o contador, o teste de 90 dias e o dia da conversa semanal.
 - "O que você quer continuar decidindo" agora inclui "Tudo da tosa" e "Se o freelancer serve".
