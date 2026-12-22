@@ -629,6 +629,7 @@
           tela.querySelector('#passo-zap').classList.add('feito');
           FA.agenda.marcarEnviado(criadoEm);
           if (window.fbq) { try { window.fbq('track', 'Schedule'); } catch (_) { /* ok */ } }
+          FA.medir('agendar_whatsapp');
           // Convite para instalar: quando a pessoa volta do WhatsApp (ou depois de alguns segundos)
           let feito = false;
           const oferecer = () => { if (feito) return; feito = true; FA.oferecerInstalacao({ nomePet: S.pets[0].nome }); };

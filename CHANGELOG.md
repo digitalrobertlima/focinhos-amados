@@ -1,3 +1,6 @@
+## 0.4.7
+- Medição para o Google Ads: tocar em "Enviar no WhatsApp" no fim do agendamento avisa `agendar_whatsapp`; tocar no número do WhatsApp (início e sobre) avisa `contato_whatsapp`. Vai só o nome do evento, sem dado do cliente ou do pet. Os nomes são usados no Tag Manager: não renomear.
+
 ## 0.4.6
 - Tag do Google (Google Ads, `GTM-KLCQPZQS`) nas páginas públicas: início, agendar, sobre, fidelidade e 404. Fica fora do painel, da passagem de bastão e das pesquisas.
 - A política de segurança (CSP) dessas páginas agora libera os endereços do Google Ads, sem `'unsafe-inline'`.
