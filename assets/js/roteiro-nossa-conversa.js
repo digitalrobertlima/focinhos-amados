@@ -1,4 +1,4 @@
-/* Passagem de bastão: a dona conta como a loja funciona hoje, pergunta por pergunta,
+/* Nossa conversa: a dona conta como a loja funciona hoje, pergunta por pergunta,
    para o filho assumir a parte administrativa (dez/2026).
    v2: tira o que os números do Bem Prático já respondem (volume, dia cheio, pagamentos) e
    pergunta o que só ela sabe: o que cansa, o padrão de qualidade dos freelancers, o táxi dog,
@@ -7,14 +7,14 @@
    de quem toca o negócio. Este roteiro registra a parte que dá para dizer em palavras, sempre
    pelo que aconteceu de verdade ("a última semana", "o último sábado"); o resto se aprende
    trabalhando junto. Também pergunta o que ela quer continuar decidindo: confiança e combinados
-   claros ajudam a passagem. Senha NUNCA é digitada aqui. */
+   claros ajudam. Senha NUNCA é digitada aqui. */
 
-export const TITULO = "🐾 *Passagem de bastão* — Focinhos Amados";
-export const NUMERO = "5531982313684"; // WhatsApp do Robert, quem recebe a passagem
+export const TITULO = "🐾 *Nossa conversa* — Focinhos Amados";
+export const NUMERO = "5531982313684"; // WhatsApp do Robert, quem recebe as respostas
 
 
 const S1 = "O dia a dia", S2 = "Freelancers", S3 = "Clientes e agenda", S4 = "Preço e táxi dog",
-  S5 = "Dinheiro", S6 = "WhatsApp e Instagram", S7 = "A passagem";
+  S5 = "Dinheiro", S6 = "WhatsApp e Instagram", S7 = "Daqui pra frente";
 
 const PARTES = [
   { id: "banho", t: "Dar banho", e: "🛁" }, { id: "secar", t: "Escovar e secar", e: "💨" },
@@ -27,7 +27,7 @@ export const roteiro = {
   perguntas: {
     inicio: {
       fala: [
-        "Mãe, esta é a nossa passagem de bastão. 🐾",
+        "Mãe, esta é uma conversa nossa sobre a loja. 🐾",
         "A ideia é eu tirar peso de você, pra você ficar com a tosa e com o que gosta de fazer.",
         "Os números eu já tirei do Bem Prático. Aqui eu quero saber o que só você sabe.",
         "Leva uns 20 minutos. Qualquer pergunta dá pra pular, e dá pra voltar.",
@@ -195,10 +195,10 @@ export const roteiro = {
       prox: "acessos",
     },
 
-    // 7. A passagem
+    // 7. Daqui pra frente
     acessos: {
       fala: [
-        "Agora a passagem. Senha nunca se digita aqui: me passa pessoalmente.",
+        "Agora, os acessos. Senha nunca se digita aqui: me passa pessoalmente.",
         "Quais acessos você vai me passar? Pode marcar vários.",
       ],
       tipo: "varias", secao: S7, campo: "Acessos que vai passar",
@@ -248,7 +248,7 @@ export const roteiro = {
       tipo: "texto", secao: S7, campo: "Não pode estragar", prox: "preocupa",
     },
     preocupa: {
-      fala: ["Tem alguma coisa que te preocupa nessa passagem?"],
+      fala: ["Tem alguma coisa que te preocupa nisso tudo?"],
       tipo: "texto", secao: S7, campo: "O que preocupa", prox: "fim",
     },
     fim: {

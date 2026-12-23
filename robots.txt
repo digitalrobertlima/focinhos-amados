@@ -1,6 +1,7 @@
 User-agent: *
 Disallow: /painel.html
 Disallow: /passagem.html
+Disallow: /nossa-conversa.html
 Disallow: /pesquisa-cartaz.html
 Allow: /
 

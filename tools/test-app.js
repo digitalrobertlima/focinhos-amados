@@ -479,7 +479,7 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
       certo(r.tags === 1 && r.js === 1, `${p}: ${JSON.stringify(r)}`);
       certo(pedidos.length === 1 && pedidos[0] === 'https://www.googletagmanager.com/gtm.js?id=GTM-KLCQPZQS', `${p}: pedidos ${pedidos.join()}`);
     }
-    for (const p of ['painel', 'passagem', 'pesquisa', 'pesquisa-cartaz']) {
+    for (const p of ['painel', 'nossa-conversa', 'pesquisa', 'pesquisa-cartaz']) {
       const r = await ler(p);
       certo(r.tags === 0 && r.js === 0 && pedidos.length === 0, `${p} não pode ter a tag`);
     }
