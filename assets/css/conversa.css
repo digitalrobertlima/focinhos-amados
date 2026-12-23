@@ -1,4 +1,4 @@
-/* Conversa pergunta por pergunta (pesquisa de clientes e passagem de bastão).
+/* Conversa pergunta por pergunta (pesquisa de clientes e conversa com a dona).
    Usa os tokens do app.css: uma pergunta por vez, alvos grandes, ação na zona do polegar. */
 .conversa .conversa-topo{ justify-content: flex-start; }
 .conversa-progresso{ position: sticky; top: 64px; z-index: 19; height: 5px; background: var(--linha); max-width: 560px; margin: 0 auto; border-radius: 999px; overflow: hidden; }

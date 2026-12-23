@@ -1,3 +1,6 @@
+## 0.4.9
+- O questionário interno passa a se chamar "Nossa conversa": título, textos, mensagem do WhatsApp e endereço (`nossa-conversa.html`). O endereço antigo `passagem.html` leva para o novo. As perguntas e as opções de resposta são as mesmas.
+
 ## 0.4.8
 - iPhone: os botões do WhatsApp abrem na mesma aba, porque abrir outra aba pode não funcionar dentro do Instagram/Facebook ou no app instalado. No fim do agendamento, depois do toque, aparece "O WhatsApp não abriu? Toque aqui", que chama o aplicativo direto. Android e computador não mudam.
 - O número do WhatsApp (início e sobre) já funciona antes de a página terminar de carregar.

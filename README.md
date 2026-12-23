@@ -27,7 +27,7 @@ Lista viva: página nova entra aqui no mesmo PR.
 | 🖨️ Cartaz da pesquisa e do Google (imprimir) | https://focinhosamados.com.br/pesquisa-cartaz.html |
 | ⭐ Avaliar a loja no Google | https://g.page/r/CfNTGMbwWANuEBE/review |
 | 🔒 Painel (interno) | https://focinhosamados.com.br/painel.html |
-| 🔒 Passagem de bastão (interna, fora do Google) | https://focinhosamados.com.br/passagem.html |
+| 🔒 Nossa conversa (interna, fora do Google) | https://focinhosamados.com.br/nossa-conversa.html |
 
 ## Visão Geral
 Focinhos Amados é um Progressive Web App (PWA) para agendamento de serviços, delivery e Táxi Dog, focado em experiência mobile, performance, acessibilidade e integração com WhatsApp.

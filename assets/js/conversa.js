@@ -1,5 +1,5 @@
 /* Tela de conversa pergunta por pergunta (balões, uma pergunta por vez, botões grandes).
-   Usada pela pesquisa de clientes e pela passagem de bastão.
+   Usada pela pesquisa de clientes e pela conversa com a dona.
    Nada vai para a internet: o único envio é o link do WhatsApp, e só quando a pessoa toca no botão.
    Todo texto entra por textContent (nunca vira HTML). */
 import { criarNucleo, limparTexto, MAX_TEXTO } from "./conversa-nucleo.js";
@@ -20,7 +20,7 @@ export function iniciarConversa({ roteiro, titulo, numero, passosTipicos = 10, r
   let atual = roteiro.inicio;
   let ocupado = false;
 
-  // Rascunho só nesta aba (sessionStorage): some ao fechar. Usado na passagem, que é longa.
+  // Rascunho só nesta aba (sessionStorage): some ao fechar. Usado na conversa com a dona, que é longa.
   const guardar = () => { if (rascunho) try { sessionStorage.setItem(rascunho, JSON.stringify(historico)); } catch (_) {} };
   const lerRascunho = () => {
     if (!rascunho) return [];

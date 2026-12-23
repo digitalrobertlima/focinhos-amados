@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import { criarNucleo, MAX_TEXTO, LIMITE_LINK } from "../assets/js/conversa-nucleo.js";
 import * as clientes from "../assets/js/roteiro-clientes.js";
-import * as passagem from "../assets/js/roteiro-passagem.js";
+import * as passagem from "../assets/js/roteiro-nossa-conversa.js";
 
 let falhas = 0;
 const ok = (nome, cond, det = "") => { console.log((cond ? "PASS" : "FAIL") + "  " + nome + (det ? "  -> " + det : "")); if (!cond) falhas++; };
@@ -88,7 +88,7 @@ ok("passagem: vai para o WhatsApp do Robert", passagem.NUMERO === "5531982313684
 const ui = fs.readFileSync(new URL("../assets/js/conversa.js", import.meta.url), "utf8");
 ok("tela: sem fetch, localStorage ou cookie (só sessionStorage do rascunho)", !/fetch\(|localStorage|document\.cookie|XMLHttpRequest|sendBeacon/.test(ui));
 ok("tela: nada vira HTML", !/innerHTML|insertAdjacentHTML|outerHTML/.test(ui));
-for (const pag of ["pesquisa.html", "passagem.html", "pesquisa-cartaz.html"]) {
+for (const pag of ["pesquisa.html", "nossa-conversa.html", "pesquisa-cartaz.html"]) {
   const html = fs.readFileSync(new URL(`../${pag}`, import.meta.url), "utf8");
   ok(`${pag}: sem pixel nem script de fora`, !/pixel\.js|connect\.facebook|<script[^>]+src="https?:/.test(html));
   ok(`${pag}: fora do Google (noindex)`, /name="robots" content="noindex/.test(html));
@@ -104,9 +104,15 @@ ok("google: ignora http e javascript:", ["http://g.page/r/x", "javascript:alert(
 ok("google: config tem o campo googleReviewUrl", /googleReviewUrl:/.test(cfg));
 ok("google: tela mostra o botão a todos (sem condição por resposta)", /if \(avaliar\) \{/.test(ui) && !/avaliar[^\n]*(nota|satisf|estrela[s]? [<>])/i.test(ui));
 ok("google: sem recompensa por avaliar", !/desconto|brinde|ganhe|sorteio|cupom/i.test(ui + fs.readFileSync(new URL("../assets/js/pesquisa-cartaz.js", import.meta.url), "utf8") + fs.readFileSync(new URL("../pesquisa-cartaz.html", import.meta.url), "utf8")));
-ok("google: passagem (da mãe) não pede avaliação", !/avaliar/.test(fs.readFileSync(new URL("../assets/js/passagem.js", import.meta.url), "utf8")));
+ok("google: passagem (da mãe) não pede avaliação", !/avaliar/.test(fs.readFileSync(new URL("../assets/js/nossa-conversa.js", import.meta.url), "utf8")));
 const robots = fs.readFileSync(new URL("../robots.txt", import.meta.url), "utf8");
-ok("robots.txt esconde a passagem", /Disallow: \/passagem\.html/.test(robots));
+ok("robots.txt esconde a passagem", /Disallow: \/nossa-conversa\.html/.test(robots));
+
+// A dona não deve ler "passagem de bastão" em lugar nenhum da conversa.
+const tela = fs.readFileSync(new URL("../nossa-conversa.html", import.meta.url), "utf8") + JSON.stringify(passagem);
+ok("conversa com a dona: sem o termo passagem/bastão", !/passagem|bast[ãa]o/i.test(tela));
+const antiga = fs.readFileSync(new URL("../passagem.html", import.meta.url), "utf8");
+ok("passagem.html (endereço antigo) leva para a página nova", /http-equiv="refresh" content="0; url=nossa-conversa\.html"/.test(antiga));
 
 console.log(falhas ? `${falhas} falha(s)` : "Tudo certo");
 process.exit(falhas ? 1 : 0);
