@@ -21,13 +21,13 @@ const [acao, ...args] = process.argv.slice(2);
     if (!chavePix(chave, tipo)) sair('Chave Pix inválida para esse tipo. Tipos: celular, cpf, cnpj, email, aleatoria.');
     if (!nome) sair('Informe o nome de quem recebe, igual ao do banco.');
     c.pix = { chave, tipo, nome }; if (valor) c.entrada = Number(valor.replace(',', '.')); if (!(c.entrada >= 1)) sair('Valor inválido.');
-  } else if (acao === 'servidores') { if (args.length < 3 || args.some((u) => !/^wss:\/\/[a-z0-9.-]+(:\d+)?(\/\S*)?$/.test(u))) sair('Informe pelo menos 3 endereços wss://'); c.relays = args; }
+  } else if (acao === 'servidores') { if (args.length < 3 || args.some((u) => !/^wss:\/\/[a-z0-9.-]+(:\d+)?(\/\S*)?$/.test(u))) sair('Informe pelo menos 3 endereços wss://'); c.relays = args; c.reservas = (c.reservas || []).filter((u) => !args.includes(u)); }
   else sair('Use: ligar CODIGO | desligar | pix TIPO CHAVE NOME [VALOR] | servidores wss://...');
   const bloco = texto.match(/ {2}"agendaLoja": \{[\s\S]*?\n {2}\},\n/)[0];
   texto = texto.replace(bloco, () => `  "agendaLoja": ${JSON.stringify(c, null, 2).replace(/\n/g, '\n  ')},\n`); JSON.parse(texto);
   fs.writeFileSync(arq('config.json'), texto);
   // O navegador só deixa cada página falar com os endereços liberados nela. A agenda da dona fica sempre liberada.
-  for (const [pag, liberar] of [['agenda.html', c.relays], ['agendar.html', c.ativo ? [...c.relays, ...(c.aviso ? [new URL(c.aviso).origin] : [])] : []]]) {
+  for (const [pag, liberar] of [['agenda.html', [...c.relays, ...(c.reservas || [])]], ['agendar.html', c.ativo ? [...c.relays, ...(c.aviso ? [new URL(c.aviso).origin] : [])] : []]]) {
     let h = fs.readFileSync(arq(pag), 'utf8');
     h = h.replace(/connect-src 'self'[^;]*/, (x) => ["connect-src 'self'", ...liberar, ...x.split(' ').slice(2).filter((u) => !/^wss?:|ntfy\.sh/.test(u))].join(' '));
     fs.writeFileSync(arq(pag), h);

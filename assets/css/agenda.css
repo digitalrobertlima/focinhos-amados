@@ -45,3 +45,5 @@
 .ag-codigo{ display: block; overflow-wrap: anywhere; margin: 8px 0; padding: 10px; border-radius: 12px; background: var(--menta); font-size: .85rem; }
 .ag-teste{ list-style: none; padding: 0; margin: 10px 0 0; font-weight: 700; }
 textarea.entrada{ width: 100%; }
+
+.ag-teste small{ display: block; font-weight: 400; overflow-wrap: anywhere; }

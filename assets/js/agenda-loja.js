@@ -259,6 +259,19 @@ function marcar(ev, x) {
 
 /* ---------- Primeira vez, entrar e sair ---------- */
 const passo = (id) => { $('entrada').hidden = false; $('tudo').hidden = true; document.querySelectorAll('#entrada > *').forEach((e) => { e.hidden = e.id !== id; }); window.scrollTo(0, 0); };
+/* Faz num servidor o mesmo que a agenda faz no dia a dia. Devolve '' se serve, ou onde parou e o motivo que ele deu. */
+async function testarServidor(url) {
+  let motivo = ''; const op = { sk, porque: (t) => { motivo = t.slice(0, 120); } }; const parou = (onde) => `${onde}: ${motivo || 'sem explicação'}`;
+  const ler2 = async (filtro, id) => { for (const espera of [0, 2000]) { await new Promise((ok) => setTimeout(ok, espera)); motivo = ''; if ((await buscar([url], [filtro], op)).eventos.some((x) => x.id === id)) return true; } return false; };
+  const doc = finalizeEvent({ kind: N.KIND_DOC, created_at: Math.floor(Date.now() / 1000), tags: [['d', 'focinhos:teste']], content: 'teste' }, sk);
+  if (!(await publicar([url], doc, op))) return parou('Não guardou a agenda');
+  if (!(await ler2({ kinds: [N.KIND_DOC], authors: [pub], '#d': ['focinhos:teste'], limit: 1 }, doc.id))) return parou('Não devolveu a agenda');
+  // Pedido com a data de ontem: ainda não venceu para o servidor, e o aplicativo não põe na agenda.
+  const pedido = N.envelopar({ id: N.novoId(), dia: FA.ymd(new Date(Date.now() - DIA_MS)), vagas: [{ hora: '14:00' }] }, pub);
+  if (!(await publicar([url], pedido, { porque: op.porque }))) return parou('Não aceitou o pedido do cliente');
+  if (!(await ler2({ kinds: [1059], '#p': [pub], limit: 500 }, pedido.id))) return parou('Não entregou o pedido');
+  return '';
+}
 let sorteio = [];
 /* A lista oficial em português não tem acento; quem digitar com acento ou maiúscula também acerta. */
 const semAcento = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
@@ -326,13 +339,11 @@ function iniciar() {
   document.querySelectorAll('[data-copia]').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { await guardarCopia(); } catch (e) { avisar(e.message); } finally { b.disabled = false; window.scrollTo(0, 0); } }));
   $('copia-depois').addEventListener('click', () => { A.copiaDepois = Date.now() + DIA_MS; salvar(); pintarCopia(); });
   $('copia-arquivo').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await trazerCopia(f); } catch (x) { avisar(x.message); } window.scrollTo(0, 0); });
-  $('testar').addEventListener('click', async (e) => { // grava e lê de volta em cada servidor
-    e.target.disabled = true; $('teste').innerHTML = '';
-    await Promise.all(cfg().relays.map(async (url) => {
-      const ev = finalizeEvent({ kind: N.KIND_DOC, created_at: Math.floor(Date.now() / 1000), tags: [['d', 'focinhos:teste']], content: 'teste' }, sk);
-      const guardou = await publicar([url], ev, { sk }); const leu = guardou && (await buscar([url], [{ kinds: [N.KIND_DOC], authors: [pub], '#d': ['focinhos:teste'], limit: 1 }], { sk })).eventos.length;
-      const cx = guardou ? await publicar([url], N.envelopar({ id: N.novoId(), dia: '2020-01-01', vagas: [{ hora: '14:00' }] }, pub)) : 0;
-      $('teste').insertAdjacentHTML('beforeend', `<li>${guardou && leu && cx ? '✓' : '✗'} ${esc(url.replace('wss://', ''))}${guardou && leu && cx ? '' : ': não serve'}</li>`);
+  $('testar').addEventListener('click', async (e) => {
+    e.target.disabled = true; $('teste').innerHTML = '<li>Testando…</li>'; const usados = cfg().relays; const linhas = new Map();
+    await Promise.all([...usados, ...(cfg().reservas || [])].map(async (url) => {
+      const erro = await testarServidor(url); linhas.set(url, `<li>${erro ? '✗' : '✓'} ${esc(url.replace('wss://', ''))}${usados.includes(url) ? '' : ' (reserva)'}${erro ? `<small>${esc(erro)}</small>` : ''}</li>`);
+      $('teste').innerHTML = [...usados, ...(cfg().reservas || [])].map((u) => linhas.get(u) || '').join('');
     }));
     e.target.disabled = false;
   });

@@ -25,6 +25,7 @@ class Relay {
       if (t === 'EVENT') {
         if (this.modo === 'recusa' || !verifyEvent(a)) return diz('OK', a.id, false, 'blocked: não');
         if (a.kind === 30078) { const d1 = (x) => x.tags.find((y) => y[0] === 'd')[1]; for (const x of this.ev.values()) if (x.kind === 30078 && x.pubkey === a.pubkey && d1(x) === d1(a)) { if (x.created_at >= a.created_at) return diz('OK', a.id, false, 'replaced: tem mais novo'); this.ev.delete(x.id); } }
+        const vence = a.tags.find((x) => x[0] === 'expiration'); if (vence && Number(vence[1]) <= Date.now() / 1000) return diz('OK', a.id, false, 'invalid: event expired'); // igual ao strfry
         this.ev.set(a.id, a); diz('OK', a.id, true, '');
       }
       if (t === 'REQ') {
@@ -125,7 +126,7 @@ await caso('site desligado: igual ao de hoje, sem nenhum pedido a mais', async (
 });
 const cfgArq = path.join(copia, 'config.json'); const ferramenta = (...a) => execFileSync('node', ['--no-warnings', path.join(raiz, 'tools/agenda-loja.js'), ...a], { env: { ...process.env, RAIZ: copia } });
 // servidores de teste no lugar dos públicos
-for (const f of ['config.json', 'agenda.html']) { let t = fs.readFileSync(path.join(copia, f), 'utf8'); const de = JSON.parse(fs.readFileSync(path.join(raiz, 'config.json'))).agendaLoja.relays; t = f === 'config.json' ? JSON.stringify((() => { const c = JSON.parse(t); c.agendaLoja.relays = URLS; return c; })(), null, 2) : t.replace(de.join(' '), URLS.join(' ')); fs.writeFileSync(path.join(copia, f), t); }
+for (const f of ['config.json', 'agenda.html']) { let t = fs.readFileSync(path.join(copia, f), 'utf8'); const de = JSON.parse(fs.readFileSync(path.join(raiz, 'config.json'))).agendaLoja.relays; t = f === 'config.json' ? JSON.stringify((() => { const c = JSON.parse(t); c.agendaLoja.relays = URLS; c.agendaLoja.reservas = []; return c; })(), null, 2) : t.replace(de.join(' '), URLS.join(' ')); fs.writeFileSync(path.join(copia, f), t); }
 
 let dona; let ctxDona; let WORDS; let pub;
 await caso('dona, primeira vez: 12 palavras, conferência no papel, PIN; nada fica legível no celular', async () => {
@@ -193,7 +194,7 @@ await caso('celular perdido e dois servidores apagados: as 12 palavras trazem tu
   assert.ok(R.every((r) => [...r.ev.values()].some((e) => N.abrirDia(e, privateKeyFromSeedWords(WORDS.join(' ')))?.dia === DIA)));
   // dois celulares ao mesmo tempo: a mudança de um aparece no outro
   await p.evaluate(() => { window.confirm = () => true; [...document.querySelectorAll('.ag-linha')].find((x) => /BOLT/i.test(x.innerText)).open = true; }); await p.clica('.ag-linha[open]', 'Cancelar'); await new Promise((ok) => setTimeout(ok, 2000)); await dona.click('#atualizar'); await dona.ate('#lista', /BOLT\)?\s*Cancelado/);
-  await p.click('#tudo > details:last-of-type summary'); await p.click('#testar'); await p.waitForFunction(() => document.querySelectorAll('#teste li').length === 3 && !/não serve/.test(document.getElementById('teste').innerText)); assert.deepEqual(p.erros, []);
+  await p.click('#tudo > details:last-of-type summary'); await p.click('#testar'); await p.waitForFunction(() => document.querySelectorAll('#teste li').length === 3 && !/✗|Testando/.test(document.getElementById('teste').innerText), { timeout: 20000 }); R[1].modo = 'recusa'; await p.click('#testar'); await p.waitForFunction(() => document.querySelectorAll('#teste li').length === 3 && /Não guardou a agenda: blocked: não/.test(document.getElementById('teste').innerText)); R[1].modo = 'normal'; assert.deepEqual(p.erros, []);
 });
 await caso('cópia no Google: vai trancada, avisa quando atrasa e traz a agenda de volta sem servidor nenhum', async () => {
   const esperado = await dona.texto('#lista'); assert.match(await dona.texto('#lembrete-copia'), /ainda não tem cópia/); await dona.foto('d1-lembrete');

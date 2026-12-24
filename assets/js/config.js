@@ -1,7 +1,7 @@
 /* Configuração padrão — Focinhos Amados (BH)
    O arquivo config.json (editável) sobrescreve estes valores. Disponível em window.CONFIG */
 window.CONFIG = {
-  appVersion: "v0.5.0",
+  appVersion: "v0.5.1",
   business: {
     name: "Focinhos Amados",
     city: "Belo Horizonte/MG",
@@ -23,7 +23,7 @@ window.CONFIG = {
     seasonal: [],
     askForVideo: true
   },
-  agendaLoja: { ativo: false, chave: "", relays: [], aviso: "", entrada: 0, pix: {}, politica: "" },
+  agendaLoja: { ativo: false, chave: "", relays: [], reservas: [], aviso: "", entrada: 0, pix: {}, politica: "" },
   loyalty: { publicKey: null },
   payments: { pixKey: "", pixKeyType: "", pixHolder: "", depositNote: "" },
   waTemplates: {

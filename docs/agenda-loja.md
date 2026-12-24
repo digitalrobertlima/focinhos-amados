@@ -102,7 +102,7 @@ As 12 palavras criadas no teste são descartáveis. A agenda oficial fica em out
 
 **1. No celular da dona**, abra `focinhosamados.com.br/agenda.html`, toque em **Criar a agenda da loja**, anote as 12 palavras e crie o PIN. Adicione a página à tela inicial.
 
-**2.** Em **Ajustes e segurança**, toque em **Testar os servidores**. Precisa de pelo menos três com ✓. Para trocar: `node tools/agenda-loja.js servidores wss://... wss://... wss://...`
+**2.** Em **Ajustes e segurança**, toque em **Testar os servidores**. Precisa de pelo menos três com ✓. Cada ✗ mostra o motivo. As reservas (`agendaLoja.reservas`) só entram no teste: servem para escolher substitutos. Para trocar: `node tools/agenda-loja.js servidores wss://... wss://... wss://...`
 
 **3.** Copie o **código público** e ligue no site:
 
@@ -133,4 +133,5 @@ O segundo comando é opcional. Sem ele, só há pedidos, sem entrada.
 6. Telefone fixo retirado do site.
 7. Google volta só como cofre de uma cópia trancada, nunca como peça de que a agenda dependa.
 8. Tudo começa na versão de teste. Aprovada, vira a versão 0.5, na branch `v0.5.x`, e a `v0.4.x` fica de reserva.
-9. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.
+9. Primeiro teste com servidores reais: 1 de 5 passou, mas o teste tinha um defeito (pedido com data de 2020, já vencido). Corrigido na 0.5.1; falta repetir.
+10. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.
