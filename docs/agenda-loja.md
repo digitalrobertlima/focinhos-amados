@@ -29,7 +29,7 @@ O lançamento no Bem Prático é manual de propósito: é ali que a loja confere
 
 | Caiu | O que acontece |
 |---|---|
-| WhatsApp | Os pedidos continuam chegando. A tela do cliente mostra o telefone |
+| WhatsApp | Os pedidos continuam chegando. A dona toca em Mais → **Ligar** e fala com o cliente |
 | Até três dos cinco servidores | Nada muda. Quando voltam vazios, o aplicativo devolve os dados |
 | Todos os servidores | O site volta ao caminho de hoje, pelo WhatsApp. O aplicativo funciona e envia depois |
 | Internet da loja, ou o próprio site | O aplicativo abre do celular, com a última agenda |
@@ -47,7 +47,7 @@ Feita em 24/12/2026, olhando o código e os endereços que o site usa.
 | Pix | Banco e Banco Central | Não tem como evitar. Sem intermediário e sem taxa de gateway |
 | Aviso de pedido novo | ntfy, sem conta | Um servidor só, trocável. Se cair, os pedidos chegam do mesmo jeito |
 | Endereço do CEP (Táxi Dog) | ViaCEP | Se cair, o cliente digita o endereço |
-| **Site no ar** | **DigitalOcean e GitHub** | **Ponto único.** Falta uma cópia pronta em outro lugar |
+| **Site no ar** | **DigitalOcean e GitHub** | A DigitalOcean atende o endereço oficial. Já existe uma cópia no GitHub Pages (`digitalrobertlima.github.io/focinhos-amados`), mas os dois publicam a partir do GitHub |
 | **Endereço focinhosamados.com.br** | **Registro do domínio** | **Ponto único.** Conferir de quem é a conta e quando vence |
 | **Rastreadores nas páginas públicas** | **Meta e Google** | **Conflito com a privacidade:** rodam também na página do agendamento e, tecnicamente, conseguem ler o que se digita ali |
 | Conversa e vídeo do pet | WhatsApp | Sem substituto no site |
@@ -58,7 +58,7 @@ Feita em 24/12/2026, olhando o código e os endereços que o site usa.
 1. **Testar com os servidores reais**, no celular da dona: "Ajustes e segurança" → "Testar os servidores".
 2. **Tirar os rastreadores da página do agendamento** antes de ligar. Os anúncios perdem parte da medição.
 3. **Atualizar a privacidade** em `sobre.html`: hoje ela diz que os dados só saem do celular pelo WhatsApp.
-4. **Cópia do site em outro endereço**, para o caso de a hospedagem cair.
+4. **Plano para a hospedagem cair:** a cópia do GitHub Pages já existe; falta ensaiar a troca do domínio para ela. Enquanto o Pages mostra a versão de teste, essa cópia não vale como reserva.
 5. **Aplicativo em endereço separado** (por exemplo, `agenda.focinhosamados.com.br`), isolado dos rastreadores do site.
 6. **Resposta ao cliente no próprio site** ("confirmado", "mudou para 15h"), para não precisar do WhatsApp nem nisso.
 7. **Servidor próprio da rede**, como sexta cópia. Exige abrir uma porta na internet, o contrário da regra da Fortaleza Digital, então é uma decisão à parte.
@@ -70,6 +70,20 @@ Feita em 24/12/2026, olhando o código e os endereços que o site usa.
 - Dois clientes podem pedir a mesma vaga quase juntos. A dona decide.
 - Alguém mal-intencionado pode mandar pedidos falsos. Eles aparecem como "A confirmar" e não ocupam vaga.
 - O que for marcado direto no Bem Prático continua livre no site: por telefone ou WhatsApp, marque primeiro no aplicativo.
+
+## Branches e versão de teste
+
+| Branch | Para que serve |
+|---|---|
+| `v0.4.x` | **Site oficial.** Tudo o que entra aqui vai ao ar sozinho pela DigitalOcean |
+| `proposta-pix-sinal` | Onde a proposta é desenvolvida. Não publica nada |
+| `teste` | A proposta com faixa "Versão de teste", sem rastreadores e com `[TESTE]` nas mensagens da loja. Para o GitHub Pages |
+
+A `teste` é gerada a partir da proposta com `node tools/versao-teste.js`. **Nunca junte a `teste` na `v0.4.x`**: para publicar de verdade, junta-se a proposta.
+
+Para ver no ar: GitHub → Settings → Pages → Branch → `teste` → Save. Depois do teste, volte para `v0.4.x`.
+
+As 12 palavras criadas no teste são descartáveis. A agenda oficial fica em outro endereço e terá as próprias palavras.
 
 ## Como ligar
 

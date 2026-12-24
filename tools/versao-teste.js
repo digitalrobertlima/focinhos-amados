@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+/* Transforma esta pasta na versão de teste (branch `teste`, GitHub Pages). Não rode na branch oficial.
+   - faixa "Versão de teste" em todas as páginas; fora dos buscadores
+   - sem Meta Pixel nem tag do Google, para o teste não sujar os anúncios
+   - [TESTE] no começo das mensagens que vão para o WhatsApp da loja */
+const fs = require('fs');
+const path = require('path');
+const raiz = process.env.RAIZ ? path.resolve(process.env.RAIZ) : path.resolve(__dirname, '..');
+const FAIXA = '<div id="faixa-teste" style="background:#7a1f00;color:#fff;text-align:center;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px">Versão de teste. Não é o site oficial.</div>';
+for (const f of fs.readdirSync(raiz).filter((x) => x.endsWith('.html'))) {
+  const arq = path.join(raiz, f); let s = fs.readFileSync(arq, 'utf8');
+  s = s.replace(/^[ \t]*<script[^>]*(?:googletagmanager\.com\/gtm\.js|assets\/js\/google-tag\.js|assets\/js\/pixel\.js)[^>]*><\/script>\r?\n/gm, '');
+  if (!s.includes('id="faixa-teste"')) s = s.replace(/<body[^>]*>/, (b) => `${b}\n${FAIXA}`);
+  s = s.replace(/[ \t]*<meta name="robots"[^>]*>\r?\n/g, '').replace(/<meta charset="utf-8">/i, (m) => `${m}\n  <meta name="robots" content="noindex,nofollow">`);
+  if (/<script[^>]*(gtm\.js|google-tag\.js|pixel\.js)/.test(s)) throw new Error(`Sobrou rastreador em ${f}`);
+  fs.writeFileSync(arq, s);
+}
+const core = path.join(raiz, 'assets/js/core.js'); let c = fs.readFileSync(core, 'utf8');
+if (!c.includes('[TESTE]')) {
+  const novo = c.replace("encodeURIComponent(texto || '')", "encodeURIComponent('[TESTE] ' + (texto || ''))");
+  if (novo === c) throw new Error('Não achei o link do WhatsApp em core.js');
+  fs.writeFileSync(core, novo);
+}
+console.log('Versão de teste pronta.');

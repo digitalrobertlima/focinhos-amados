@@ -141,7 +141,7 @@ await caso('dona, primeira vez: 12 palavras, conferência no papel, PIN; nada fi
 });
 await caso('cliente sem Pix: pedido chega na dona, aviso sai sem dado nenhum', async () => {
   const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('pedido'); assert.ok(!(await p.$('#ped-pix'))); await p.toca('Enviar pedido'); await p.espera('final');
-  assert.deepEqual(conta(1059), [1, 1, 1]); assert.deepEqual(p.avisos, ['Pedido novo no site. Abra a agenda.']); assert.match(await p.texto('.final'), /Pedido enviado![\s\S]*já está com a loja[\s\S]*fora do ar, ligue/); assert.deepEqual(p.erros, []);
+  assert.deepEqual(conta(1059), [1, 1, 1]); assert.deepEqual(p.avisos, ['Pedido novo no site. Abra a agenda.']); assert.match(await p.texto('.final'), /Pedido enviado![\s\S]*já está com a loja[\s\S]*fora do ar, a gente liga/); assert.deepEqual(p.erros, []);
   await dona.click('#atualizar'); await dona.ate('#falta', /Bem Prático: 1[\s\S]*Thor[\s\S]*A confirmar/);
 });
 ferramenta('pix', 'celular', '31 99999-9999', 'MARIA SILVA', '35');

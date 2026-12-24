@@ -694,7 +694,6 @@
     const pay = (window.CONFIG && window.CONFIG.payments) || {};
     const pago = S.pedido && S.pedido.pix ? S.pedido : null;
     const naAgenda = !!S.pedido; // a loja já recebeu tudo; o WhatsApp vira opcional
-    const fixo = ((window.CONFIG.business || {}).phones || {}).landline || '';
     const chave = agendaLigada() ? '' : String(pay.pixKey || '').trim();
     const quem = S.pets.map((p) => esc(p.nome)).join(' e ');
     const fig = figPet(0);
@@ -707,7 +706,7 @@
         ${pago ? `<p class="pix" id="pedido-pago"><strong>Entrada de ${reais(pago.pix)} • você tem prioridade</strong><span class="pequeno">A loja confere o Pix e a agenda e confirma com você. A entrada será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
         ${naAgenda && !pago ? '<p class="pix" id="pedido-ok"><strong>Sua ficha já está com a loja</strong><span class="pequeno">O horário vale depois que a gente confirmar com você.</span></p>' : ''}
         <ol class="passos">
-          <li id="passo-zap">${naAgenda ? `<h3>Fale com a gente, se quiser</h3><p>A loja já recebeu sua ficha. O WhatsApp serve para mandar o vídeo e tirar dúvidas.${fixo ? ` Se ele estiver fora do ar, ligue: <a href="tel:${esc(fixo.replace(/[^+\d]/g, ''))}">${esc(fixo)}</a>.` : ''}</p>` : '<h3>Envie a ficha no WhatsApp</h3><p>Ela já vai prontinha. É só tocar em enviar.</p>'}
+          <li id="passo-zap">${naAgenda ? `<h3>Fale com a gente, se quiser</h3><p>A loja já recebeu sua ficha. O WhatsApp serve para mandar o vídeo e tirar dúvidas. Se ele estiver fora do ar, a gente liga para o número que você deixou.</p>` : '<h3>Envie a ficha no WhatsApp</h3><p>Ela já vai prontinha. É só tocar em enviar.</p>'}
             <a class="btn btn-zap" id="btn-zap" href="${esc(FA.linkZap(mensagemZap()))}" target="_blank" rel="noopener">${naAgenda ? 'Abrir o WhatsApp' : 'Enviar no WhatsApp'}</a>
             ${FA.ehIOS() ? `<p id="zap-plano-b" hidden><a class="btn-texto" id="btn-zap-app" href="${esc(FA.linkZapApp(FA.linkZap(mensagemZap())))}">O WhatsApp não abriu? Toque aqui</a></p>` : ''}</li>
           ${!pedeVideo() ? '' : `<li><h3>Mande um vídeo ${S.pets.length > 1 ? 'dos pets' : (ehGato(0) ? 'da ' : 'do ') + quem}</h3><p>Pelo menos 1 minuto, mostrando o pelo de perto e o jeitinho no dia a dia. Com ele a gente vê o tempo de banho e passa ${agendaLigada() ? 'uma previsão do valor' : 'o valor certinho'}.</p></li>`}

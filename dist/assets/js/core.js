@@ -242,11 +242,10 @@
     const C = global.CONFIG || {}; const b = C.business || {};
     const map = {
       endereco: b.addressLine, cidade: b.city, horario: rotuloHorario(), zapHumano: b.phones && b.phones.whatsappHuman,
-      fixo: b.phones && b.phones.landline, versao: C.appVersion,
+      versao: C.appVersion,
     };
     document.querySelectorAll('[data-bind]').forEach((el) => { const v = map[el.dataset.bind]; if (v) el.textContent = v; });
     document.querySelectorAll('[data-rota]').forEach((a) => { a.href = urlRota(); });
-    document.querySelectorAll('[data-tel]').forEach((a) => { const t = (b.phones && b.phones.landline || '').replace(/[^\d+]/g, ''); if (t) a.href = `tel:${t}`; });
     document.querySelectorAll('[data-zap]').forEach((a) => {
       a.href = linkZap('Olá! Vim pelo site da Focinhos Amados 🐾');
       abrirZapNoIphone(a);

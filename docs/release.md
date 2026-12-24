@@ -1,7 +1,8 @@
 # Publicação e Releases
 
 Branching sugerido
-- `v0.1.x` — estável (deploy do GitHub Pages).
+- `v0.4.x` — site oficial (a DigitalOcean publica sozinha a cada mudança).
+- `teste` — versão de teste para o GitHub Pages; ver `agenda-loja.md`. Nunca juntar na oficial.
 - `feature/*` — desenvolvimento de features.
 - `hotfix/*` — correções rápidas.
 
@@ -13,5 +14,5 @@ Checklist de release
 5. Para forçar atualização do SW em clientes, incremente versão de cache ou appVersion e faça commit.
 
 GitHub Pages
-- Source: Deploy from a branch → `v0.1.x` / root.
+- Source: Deploy from a branch → `v0.4.x` / root (ou `teste`, durante um teste).
 - Atualize `robots.txt` e `sitemap.xml` com a URL final do site.
