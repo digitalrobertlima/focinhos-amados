@@ -1,3 +1,7 @@
+## 0.4.10
+- Tosa pausada até 04/01/2027: quem escolhe "Banho e tosa" só vê dias a partir de 4 de janeiro, com o aviso na tela. Banho e corte de unha continuam normais. Regra nova em `config.json` → `booking.tosaVolta`; ela se desliga sozinha na data.
+- Sem atendimento em 31/12, 01/01, 02/01 e 03/01 (`booking.closedDates`).
+
 ## 0.4.9
 - O questionário interno passa a se chamar "Nossa conversa": título, textos, mensagem do WhatsApp e endereço (`nossa-conversa.html`). O endereço antigo `passagem.html` leva para o novo. As perguntas e as opções de resposta são as mesmas.
 

@@ -44,6 +44,10 @@
      `booking.busy` ({ 'AAAA-MM-DD': { 'HH:MM': { caes, tosas } } }) será alimentado pela agenda do Google;
      sem ele, só valem as regras dentro do próprio agendamento. */
   const temTosa = (p) => p.servico === 'Banho e tosa';
+  /* Pausa da tosa: config.json → booking.tosaVolta ('AAAA-MM-DD' = primeiro dia em que a tosa volta).
+     Antes desse dia, quem quer tosa não vê horário. Vazio, ou data já passada = sem pausa. */
+  const tosaVolta = (ref = new Date()) => { const v = regras().tosaVolta || ''; return FA.lerYmd(v) && FA.ymd(ref) < v ? v : ''; };
+  const voltaTxt = (v) => { const d = FA.lerYmd(v); return `${d.getDate()} de ${d.toLocaleDateString('pt-BR', { month: 'long' })}`; };
   const SO_UNHA = 'Só unha';
   const soUnha = (p) => p.servico === SO_UNHA;
   /* Corte de unha é rápido: não ocupa vaga de banho no horário. */
@@ -83,6 +87,8 @@
   function horariosDo(dia, ref = new Date()) {
     const d = FA.lerYmd(dia); const r = regras();
     if (!d || r.closedWeekdays.includes(d.getDay()) || (r.closedDates || []).includes(dia)) return [];
+    const volta = tosaVolta(ref);
+    if (volta && dia < volta && S.pets.some(temTosa)) return [];
     const hojeRef = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
     if (d < hojeRef || (d - hojeRef) / 864e5 > (Number(r.maxDaysAhead) || 90)) return [];
     let hs = r.arrivalTimes.slice();
@@ -232,11 +238,12 @@
     servico: {
       etapa: 0, mostrar: () => true, pronto: (i) => !!pet(i).servico,
       montar(i) {
+        const volta = tosaVolta();
         return {
           pergunta: `O que ${esc(nomeDo(i))} vai fazer?`,
           corpo: `<div class="opcoes duas" role="group">
             <button type="button" class="opcao" data-campo="servico" data-valor="Banho" aria-pressed="${pet(i).servico === 'Banho'}"><span class="fig">${D('banheira')}</span>Banho</button>
-            <button type="button" class="opcao" data-campo="servico" data-valor="Banho e tosa" aria-pressed="${pet(i).servico === 'Banho e tosa'}"><span class="fig">${D('tesoura')}</span>Banho e tosa</button>
+            <button type="button" class="opcao" data-campo="servico" data-valor="Banho e tosa" aria-pressed="${pet(i).servico === 'Banho e tosa'}"><span class="fig">${D('tesoura')}</span><span>Banho e tosa${volta ? `<small>a partir de ${voltaTxt(volta)}</small>` : ''}</span></button>
           </div>
           <div class="opcoes" role="group" style="margin-top:12px">
             <button type="button" class="opcao linha" data-campo="servico" data-valor="${SO_UNHA}" aria-pressed="${soUnha(pet(i))}"><span class="fig">${D('pata')}</span><span>Só cortar a unha<small>sem banho, rapidinho</small></span></button>
@@ -344,12 +351,13 @@
         const amanha = FA.ymd(new Date(Date.now() + 864e5));
         // dia escolhido fora das sugestões continua aparecendo marcado
         if (S.dia && horariosDo(S.dia).length && !dias.some((x) => x.y === S.dia)) dias.push({ y: S.dia, d: FA.lerYmd(S.dia) });
+        const volta = S.pets.some(temTosa) ? tosaVolta() : '';
         const c = campanhaAtiva();
         const diasC = c ? diasEntre(c.datasDe > hoje ? c.datasDe : hoje, c.datasAte) : [];
         const r = regras();
         const max = FA.ymd(new Date(Date.now() + (Number(r.maxDaysAhead) || 90) * 864e5));
         return {
-          fig: 'calendario', pergunta: 'Que dia fica bom?', dica: 'De segunda a sábado, à tarde.',
+          fig: 'calendario', pergunta: 'Que dia fica bom?', dica: volta ? `A tosa volta dia ${voltaTxt(volta)}. Para vir antes, volte e escolha só banho.` : 'De segunda a sábado, à tarde.',
           corpo: `${c && diasC.length ? `<button type="button" class="sazonal" id="btn-sazonal" aria-expanded="false">
               <span class="sazonal-icone" aria-hidden="true">${esc(c.icone || '✨')}</span>
               <span><b>${esc(c.titulo)}</b><small>${esc(c.subtitulo || '')}</small></span></button>
@@ -388,6 +396,7 @@
               if (y > max) { err.textContent = 'Dá pra agendar com até 3 meses de antecedência.'; return; }
               if (r.closedWeekdays.includes(d.getDay())) { err.textContent = 'Domingo a gente não abre. Escolha outro dia.'; return; }
               if ((r.closedDates || []).includes(y)) { err.textContent = 'Nesse dia a loja não abre. Escolha outro dia.'; return; }
+              if (volta && y < volta) { err.textContent = `A tosa volta dia ${voltaTxt(volta)}. Escolha a partir desse dia, ou volte e peça só banho.`; return; }
               if (!horariosDo(y).length) { err.textContent = 'Esse dia não tem mais horário. Escolha outro.'; return; }
               err.textContent = ''; escolher(y);
             });
@@ -857,7 +866,7 @@
   }
 
   // Para testes automatizados
-  window.__faAgendar = { estado: () => S, tela: () => atual().id, mensagem: mensagemZap, horariosDo, planejar, textoHora, campanhaAtiva, pedeVideo };
+  window.__faAgendar = { estado: () => S, tela: () => atual().id, mensagem: mensagemZap, horariosDo, planejar, textoHora, campanhaAtiva, pedeVideo, tosaVolta };
 
   if (FA.pronto) iniciar(); else document.addEventListener('fa:pronto', iniciar, { once: true });
 })();

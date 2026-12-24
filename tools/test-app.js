@@ -19,6 +19,8 @@ function servir() {
       if (!f.startsWith(raiz)) { res.writeHead(403); return res.end(); }
       fs.readFile(f, (e, d) => {
         if (e) { res.writeHead(404); return res.end('404'); }
+        // feriados e pausa da tosa mudam com o calendário: os testes ligam essas regras só onde precisam
+        if (path.basename(f) === 'config.json') { const j = JSON.parse(d); j.booking.closedDates = []; j.booking.tosaVolta = ''; d = JSON.stringify(j); }
         res.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' });
         res.end(d);
       });
@@ -273,6 +275,27 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
     return r;
   });
 
+
+  await caso('pausa da tosa: tosa só a partir da volta, banho normal, dias sem atendimento fechados', async () => {
+    await page.goto(BASE + '/agendar.html?novo=1', { waitUntil: 'networkidle0' });
+    await page.waitForFunction(() => window.__faAgendar);
+    const r = await page.evaluate(() => {
+      const A = window.__faAgendar; const S = A.estado(); const ref = new Date(2026, 11, 24, 10, 0);
+      Object.assign(window.CONFIG.booking, { tosaVolta: '2027-01-04', closedDates: ['2026-12-25', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'] });
+      const n = (servico, dia, quando = ref) => { S.pets = [].concat(servico).map((x) => ({ nome: 'X', servico: x, extras: [], tosa: '' })); return A.horariosDo(dia, quando).length; };
+      return {
+        banho: n('Banho', '2026-12-26'), unha: n('Só unha', '2026-12-28'), banho30: n('Banho', '2026-12-30'),
+        tosa: ['2026-12-26', '2026-12-30'].map((d) => n('Banho e tosa', d)), junto: n(['Banho', 'Banho e tosa'], '2026-12-28'),
+        fechados: ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'].map((d) => n('Banho', d)),
+        tosaVolta: n('Banho e tosa', '2027-01-04'), depois: A.tosaVolta(new Date(2027, 0, 4)), antes: A.tosaVolta(ref),
+      };
+    });
+    certo(r.banho === 10 && r.unha === 10 && r.banho30 === 10, 'banho e unha deviam estar livres: ' + JSON.stringify(r));
+    certo(r.tosa.every((x) => x === 0) && r.junto === 0, 'tosa antes da volta: ' + JSON.stringify(r));
+    certo(r.fechados.every((x) => x === 0), 'dias fechados: ' + r.fechados);
+    certo(r.tosaVolta === 10 && r.antes === '2027-01-04' && r.depois === '', 'volta da tosa: ' + JSON.stringify(r));
+    return r;
+  });
 
   await caso('capacidade: 17:30 e 18:00, 1 tosa por horário, vídeo de 1 minuto, táxi só entrega', async () => {
     await page.goto(BASE + '/agendar.html?novo=1', { waitUntil: 'networkidle0' });
