@@ -1,3 +1,8 @@
+## 0.4.11
+- Sinal por Pix automático (Mercado Pago), **desligado**: `config.json` → `payments.sinalOnline.ativo`. Desligado, nada muda no agendamento e o site não faz nenhum pedido a mais.
+- Ligado, depois da revisão o cliente escolhe entre garantir o horário com o Pix ou só combinar no WhatsApp. O sinal tem valor fixo. Na tela ele se chama "entrada", com aviso de que não é o preço do serviço e de que o valor final é fechado no fim.
+- Serviço do Pix na pasta `pix-sinal/` (Cloudflare Worker, fora do `dist/`). Guia em `docs/pix-sinal.md`.
+
 ## 0.4.10
 - Tosa pausada até 04/01/2027: quem escolhe "Banho e tosa" só vê dias a partir de 4 de janeiro, com o aviso na tela. Banho e corte de unha continuam normais. Regra nova em `config.json` → `booking.tosaVolta`; ela se desliga sozinha na data.
 - Sem atendimento em 31/12, 01/01, 02/01 e 03/01 (`booking.closedDates`).

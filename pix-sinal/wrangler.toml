@@ -1,0 +1,18 @@
+name = "focinhos-pix"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ORIGEM = "https://focinhosamados.com.br"
+# E-mail que o Mercado Pago exige como pagador (o cliente não digita e-mail). Não pode ser o da conta que recebe.
+PAGADOR_EMAIL = ""
+
+# Segredos (nunca aqui): npx wrangler secret put MP_ACCESS_TOKEN  e  MP_WEBHOOK_SECRET
+
+[[d1_databases]]
+binding = "DB"
+database_name = "focinhos-pix"
+database_id = "PREENCHER"
+
+[triggers]
+crons = ["*/5 * * * *"]

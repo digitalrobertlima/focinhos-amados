@@ -139,7 +139,7 @@
   /* ---------------- Telas ----------------
      Cada tela: etapa (0 pet · 1 horário · 2 você), mostrar(i), pronto(i), montar(i, tela) */
   const PET = ['quem', 'nome', 'especie', 'porte', 'pelo', 'temperamento', 'servico', 'tosa', 'extras', 'perfume', 'acessorio', 'saude', 'saudeTxt', 'outroPet'];
-  const POS = ['dia', 'hora', 'vem', 'cep', 'numero', 'tutorNome', 'tutorTel', 'revisao', 'final'];
+  const POS = ['dia', 'hora', 'vem', 'cep', 'numero', 'tutorNome', 'tutorTel', 'revisao', 'sinal', 'final'];
 
   const salvosDisponiveis = (i) => {
     const usados = new Set(S.pets.filter((_, k) => k !== i).map((p) => p.nome.toLowerCase()));
@@ -559,6 +559,7 @@
         };
       },
     },
+    sinal: { etapa: 2, mostrar: () => sinalLigado() && S.pets.some((p) => !soUnha(p)), pronto: () => true, montar: montarSinal },
     final: { etapa: 3, mostrar: () => true, pronto: () => true, montar: montarFinal },
   };
 
@@ -606,26 +607,105 @@
       videoNota: !pedeVideo() ? '' : `\n\n🎥 *Vídeo*\nVou mandar agora um vídeo de pelo menos 1 minuto ${S.pets.length > 1 ? 'dos pets' : 'do pet'} pra vocês verem o pelo e passarem o valor.`,
     };
     const tpl = (window.CONFIG.waTemplates && window.CONFIG.waTemplates.agendar) || '{petsLista}';
-    return tpl.replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : '')).replace(/\n{3,}/g, '\n\n').trim();
+    return tpl.replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : '')).replace(/\n{3,}/g, '\n\n').trim()
+      + (S.sinal && S.sinal.pago ? `\n\n💚 *Entrada paga pelo site*\n${reais(S.sinal.valor)} • código ${S.sinal.codigo}\nSei que a entrada não é o valor total: ela é descontada do valor final, fechado no fim do serviço.` : '');
+  }
+
+  /* ---------------- Sinal por Pix (desligado por padrão: config.json → payments.sinalOnline) ---------------- */
+  const cfgSinal = () => (window.CONFIG && window.CONFIG.payments && window.CONFIG.payments.sinalOnline) || {};
+  const sinalLigado = () => cfgSinal().ativo === true && /^https:\/\//.test(cfgSinal().servidor || '') && Number(cfgSinal().valor) >= 1;
+  const reais = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const modSinal = () => import('./sinal.js');
+  const vagasDoSinal = () => { const pl = planoAtual(); return S.pets.map((p, i) => ({ hora: pl[i], tosa: temTosa(p), unha: soUnha(p) })).filter((v) => !v.unha).map(({ hora, tosa }) => ({ hora, tosa })); };
+  async function carregarVagas() {
+    try { window.CONFIG.booking.busy = await (await modSinal()).vagas(); } catch (_) { /* sem isso, o servidor ainda recusa horário cheio */ }
+  }
+  const avisoEntrada = (valor) => `<div class="entrada-aviso"><strong>${valor} é só a entrada, não é o preço do serviço.</strong>
+      <span>Ela é descontada do valor final, que é fechado no fim do serviço. O valor muda com o porte, o pelo e o que o pet precisar, como hidratação ou um corte específico. A gente avisa você antes de fazer qualquer extra.</span></div>`;
+  function montarSinal() {
+    const c = cfgSinal(); const valor = reais(c.valor);
+    return {
+      fig: 'calendario',
+      pergunta: 'Quer garantir esse horário agora?',
+      dica: `${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}`,
+      corpo: `${avisoEntrada(valor)}
+        <div class="opcoes" role="group" id="sinal-opcoes">
+          <button type="button" class="opcao linha" id="sinal-pix"><span>Pagar entrada de ${valor} no Pix<small>O horário fica reservado para você</small></span></button>
+          <button type="button" class="opcao linha" id="sinal-zap"><span>Só combinar no WhatsApp<small>O horário depende da nossa confirmação</small></span></button>
+        </div>
+        <div id="sinal-area" aria-live="polite"></div>
+        ${c.politica ? `<p class="wz-dica pequeno">${esc(c.politica)}</p>` : ''}`,
+      ligar(tela) {
+        const area = tela.querySelector('#sinal-area'); const opcoes = tela.querySelector('#sinal-opcoes');
+        const assinatura = JSON.stringify([S.dia, vagasDoSinal()]);
+        const aqui = () => tela.isConnected && atual().id === 'sinal';
+        const erro = (msg) => { opcoes.hidden = false; area.innerHTML = `<p class="vazio">${esc(msg)}</p>`; };
+        const receber = (d) => {
+          if (!aqui()) return true;
+          if (d.situacao === 'pago') { S.sinal = { id: d.id, codigo: d.codigo, valor: d.valor, pago: true }; finalizar(); return true; }
+          if (d.situacao !== 'aguardando') { S.sinal = null; erro('Esse Pix venceu. Você pode gerar outro ou combinar no WhatsApp.'); return true; }
+          return false;
+        };
+        const vigiar = async (sinal, id) => {
+          while (aqui()) {
+            await new Promise((ok) => setTimeout(ok, 4000));
+            if (!aqui() || document.hidden) continue;
+            try { if (receber(await sinal.consultar(id))) return; } catch (_) { /* sem internet: tenta de novo */ }
+          }
+        };
+        const abrir = async (retomar) => {
+          opcoes.hidden = true;
+          area.innerHTML = '<p class="wz-dica">Gerando seu Pix…</p>';
+          try {
+            const sinal = await modSinal();
+            if (!retomar) { S.sinal = { id: sinal.novoId(), assinatura }; salvarRascunho(); }
+            const d = retomar ? await sinal.consultar(S.sinal.id) : await sinal.criar({ id: S.sinal.id, dia: S.dia, vagas: vagasDoSinal() });
+            if (receber(d)) return;
+            area.innerHTML = `<div class="pix"><div class="sinal-qr" role="img" aria-label="QR Code do Pix">${sinal.qr(d.copia)}</div>
+              <strong>Entrada: ${reais(d.valor)}</strong><button type="button" class="btn btn-principal" id="sinal-copiar">Copiar código Pix</button>
+              <span class="pequeno muted">Pague até ${new Date(d.expiraEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} e volte para cá. A confirmação é automática.</span></div>
+              <p><button type="button" class="btn-texto" id="sinal-desistir">Prefiro combinar no WhatsApp</button></p>`;
+            area.querySelector('#sinal-copiar').addEventListener('click', async (e) => {
+              try { await navigator.clipboard.writeText(d.copia); e.target.textContent = 'Código copiado ✓'; }
+              catch (_) { e.target.insertAdjacentHTML('afterend', `<code>${esc(d.copia)}</code>`); e.target.disabled = true; }
+              FA.vibrar(15);
+            });
+            area.querySelector('#sinal-desistir').addEventListener('click', semSinal);
+            vigiar(sinal, d.id);
+          } catch (e) {
+            if (!aqui()) return;
+            if (!retomar || e.status === 404) S.sinal = null;
+            erro(`${e.status ? e.message : 'Sem conexão com o Pix.'} Se preferir, combine no WhatsApp.`);
+          }
+        };
+        const semSinal = () => { S.sinal = null; finalizar(); };
+        tela.querySelector('#sinal-pix').addEventListener('click', () => abrir(!!S.sinal));
+        tela.querySelector('#sinal-zap').addEventListener('click', semSinal);
+        if (S.sinal && S.sinal.assinatura !== assinatura) S.sinal = null; // mudou dia, horário ou pets
+        if (S.sinal) abrir(true); // voltou do banco ou recarregou a página
+      },
+    };
   }
 
   /* ---------------- Tela final (o "uau") ---------------- */
   function montarFinal() {
     const pay = (window.CONFIG && window.CONFIG.payments) || {};
-    const chave = String(pay.pixKey || '').trim();
+    const pago = S.sinal && S.sinal.pago ? S.sinal : null;
+    const chave = sinalLigado() ? '' : String(pay.pixKey || '').trim();
     const quem = S.pets.map((p) => esc(p.nome)).join(' e ');
     const fig = figPet(0);
     return {
       semTopo: true,
       corpo: `<div class="final">
         <div class="palco" aria-hidden="true"><div class="objeto cachorro">${D(fig)}</div></div>
-        <h1 class="wz-pergunta" tabindex="-1">Agora é só confirmar no WhatsApp!</h1>
+        <h1 class="wz-pergunta" tabindex="-1">${pago ? 'Horário reservado! Falta só enviar a ficha.' : 'Agora é só confirmar no WhatsApp!'}</h1>
         <span class="quando">${quem} · ${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}</span>
+        ${pago ? `<p class="pix" id="sinal-pago"><strong>Entrada recebida: ${reais(pago.valor)}</strong><span class="pequeno">Será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
         <ol class="passos">
           <li id="passo-zap"><h3>Envie a ficha no WhatsApp</h3><p>Ela já vai prontinha. É só tocar em enviar.</p>
             <a class="btn btn-zap" id="btn-zap" href="${esc(FA.linkZap(mensagemZap()))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
             ${FA.ehIOS() ? `<p id="zap-plano-b" hidden><a class="btn-texto" id="btn-zap-app" href="${esc(FA.linkZapApp(FA.linkZap(mensagemZap())))}">O WhatsApp não abriu? Toque aqui</a></p>` : ''}</li>
-          ${!pedeVideo() ? '' : `<li><h3>Mande um vídeo ${S.pets.length > 1 ? 'dos pets' : (ehGato(0) ? 'da ' : 'do ') + quem}</h3><p>Pelo menos 1 minuto, mostrando o pelo de perto e o jeitinho no dia a dia. Com ele a gente vê o tempo de banho e passa o valor certinho.</p></li>`}
+          ${!pedeVideo() ? '' : `<li><h3>Mande um vídeo ${S.pets.length > 1 ? 'dos pets' : (ehGato(0) ? 'da ' : 'do ') + quem}</h3><p>Pelo menos 1 minuto, mostrando o pelo de perto e o jeitinho no dia a dia. Com ele a gente vê o tempo de banho e passa ${sinalLigado() ? 'uma previsão do valor' : 'o valor certinho'}.</p></li>`}
           ${chave ? `<li><h3>Garanta o horário com o sinal</h3><p>${esc(pay.depositNote || 'O sinal é descontado do valor final.')}</p>
             <div class="pix"><span class="pequeno muted">Chave Pix${pay.pixKeyType ? ' (' + esc(pay.pixKeyType) + ')' : ''}${pay.pixHolder ? ' · ' + esc(pay.pixHolder) : ''}</span>
             <code id="pix-chave">${esc(chave)}</code><button type="button" class="btn btn-claro" id="btn-pix">Copiar chave Pix</button></div></li>` : ''}
@@ -681,7 +761,7 @@
   function avancar() {
     const a = atual(); const t = TELAS[a.id];
     if (!t.pronto(a.i)) { avisar(); return; }
-    if (a.id === 'revisao') { finalizar(); return; }
+    if (a.id === 'revisao' && !TELAS.sinal.mostrar()) { finalizar(); return; }
     let prox = seguinte(a);
     // Editando pela revisão: pula as telas que já estão respondidas
     while (editando && prox && prox.id !== 'revisao' && TELAS[prox.id].pronto(prox.i)) prox = seguinte(prox);
@@ -853,7 +933,7 @@
     } else if (rasc && rascunhoValido(rasc, perfil)) {
       S = Object.assign(S, rasc.S); S.pets = S.pets.map((p) => Object.assign(novoPet(), p));
       if (perfil.tutor) S.tutor = Object.assign({ nome: '', tel: '' }, perfil.tutor, { nome: S.tutor.nome || perfil.tutor.nome, tel: S.tutor.tel || perfil.tutor.tel });
-      pilha = rasc.pilha.filter((p) => TELAS[p.id] && p.id !== 'final');
+      pilha = rasc.pilha.filter((p) => TELAS[p.id] && p.id !== 'final' && (p.id !== 'sinal' || sinalLigado()));
       if (!pilha.length) pilha = [primeiraPet(0)];
       continuando = true;
     } else {
@@ -861,6 +941,7 @@
       pilha = [primeiraPet(0)];
     }
     try { history.replaceState({ fa: 1 }, ''); for (let k = 1; k < pilha.length; k++) history.pushState({ fa: k + 1 }, ''); } catch (_) { /* ok */ }
+    if (sinalLigado()) carregarVagas();
     desenhar('frente');
     avisoContinuar();
   }
