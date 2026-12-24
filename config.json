@@ -81,7 +81,7 @@
       "ativo": false,
       "servidor": "",
       "valor": 35,
-      "politica": "Se a gente não puder te atender, devolvemos a entrada."
+      "politica": "Se o horário já estiver ocupado, a gente combina outro ou devolve a entrada."
     }
   },
   "appVersion": "v0.4.11",

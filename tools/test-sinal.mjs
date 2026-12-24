@@ -140,7 +140,7 @@ await caso('agenda: entrada paga vira evento com contato, uma vez só, e os dado
   assert.equal(google.eventos.size, 0); google.fora = false;
   await worker.scheduled({}, env); await worker.scheduled({}, env);
   assert.equal(google.eventos.size, 1); const [e] = google.eventos.values();
-  assert.equal(e.summary, 'Thor • Banho • entrada paga R$ 35,00'); assert.match(e.description, /Ana\s+b[\s\S]*98888-7777[\s\S]*Descontar do valor final/);
+  assert.equal(e.summary, 'Thor • Banho • entrada paga R$ 35,00'); assert.match(e.description, /Ana\s+b[\s\S]*98888-7777[\s\S]*Descontar do valor final[\s\S]*BEM PRÁTICO/);
   assert.equal(Date.parse(e.start.dateTime), Date.parse(`${DIA}T15:00:00-03:00`)); assert.match(e.id, /^[a-v0-9]+$/);
   assert.equal(env.DB.db.prepare('SELECT ficha FROM sinais').get().ficha, null);
 });
@@ -152,6 +152,8 @@ await caso('agenda: folga de dia inteiro fecha; aniversário e só unha não', a
   const hs = ['14:00', '14:30']; const dia = (summary, a, b) => ({ summary, start: { date: a }, end: { date: b } });
   assert.deepEqual(Object.keys(ocupacao([dia('Folga', '2027-01-05', '2027-01-07'), dia('Aniversário', '2027-01-08', '2027-01-09')], hs).uso), ['2027-01-05', '2027-01-06']);
   const ev = (summary) => ({ summary, start: { dateTime: '2027-01-05T14:00:00-03:00' }, end: { dateTime: '2027-01-05T15:00:00-03:00' } });
+  assert.equal(ocupacao([ev('OK A CONFIRMAR • Thor • Banho')], hs).uso['2027-01-05']['14:00'].caes, 1); // passado para o Bem Prático = ocupa
+  assert.deepEqual(ocupacao([ev('A CONFIRMAR • Thor • Banho')], hs).uso, {});
   assert.deepEqual(ocupacao([ev('Bob unha')], hs).uso, {}); assert.equal(ocupacao([ev('2 cães da Ana')], hs).uso['2027-01-05']['14:00'].caes, 2);
 });
 await caso('pedidos inválidos, outra origem e Mercado Pago fora do ar', async () => {

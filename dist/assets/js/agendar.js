@@ -630,11 +630,11 @@
     const comPix = sinalLigado() && S.pets.some((p) => !soUnha(p));
     return {
       fig: 'calendario',
-      pergunta: comPix ? 'Quer garantir esse horário agora?' : 'Posso enviar seu pedido?',
+      pergunta: comPix ? 'Quer prioridade nesse horário?' : 'Posso enviar seu pedido?',
       dica: `${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}`,
       corpo: `${comPix ? avisoEntrada(valor) : ''}
         <div class="opcoes" role="group" id="sinal-opcoes">
-          ${comPix ? `<button type="button" class="opcao linha" id="sinal-pix"><span>Pagar entrada de ${valor} no Pix<small>O horário fica reservado para você</small></span></button>` : ''}
+          ${comPix ? `<button type="button" class="opcao linha" id="sinal-pix"><span>Pagar entrada de ${valor} no Pix<small>Você tem prioridade nesse horário</small></span></button>` : ''}
           <button type="button" class="opcao linha" id="sinal-sem"><span>${comPix ? 'Pedir sem entrada' : 'Enviar pedido'}<small>A loja confirma o horário com você</small></span></button>
         </div>
         <div id="sinal-area" aria-live="polite"></div>
@@ -717,9 +717,9 @@
       semTopo: true,
       corpo: `<div class="final">
         <div class="palco" aria-hidden="true"><div class="objeto cachorro">${D(fig)}</div></div>
-        <h1 class="wz-pergunta" tabindex="-1">${pago ? 'Horário reservado!' : naAgenda ? 'Pedido recebido!' : 'Agora é só confirmar no WhatsApp!'}</h1>
+        <h1 class="wz-pergunta" tabindex="-1">${pago ? 'Entrada recebida!' : naAgenda ? 'Pedido recebido!' : 'Agora é só confirmar no WhatsApp!'}</h1>
         <span class="quando">${quem} · ${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}</span>
-        ${pago ? `<p class="pix" id="sinal-pago"><strong>Entrada recebida: ${reais(pago.valor)}</strong><span class="pequeno">Será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
+        ${pago ? `<p class="pix" id="sinal-pago"><strong>${reais(pago.valor)} • você tem prioridade</strong><span class="pequeno">A loja confere a agenda e confirma com você. A entrada será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
         ${naAgenda && !pago ? '<p class="pix" id="pedido-ok"><strong>Sua ficha já está com a loja</strong><span class="pequeno">O horário vale depois que a gente confirmar com você.</span></p>' : ''}
         <ol class="passos">
           <li id="passo-zap">${naAgenda ? `<h3>Fale com a gente, se quiser</h3><p>A loja já recebeu sua ficha. O WhatsApp serve para mandar o vídeo e tirar dúvidas.${fixo ? ` Se ele estiver fora do ar, ligue: <a href="tel:${esc(fixo.replace(/[^+\d]/g, ''))}">${esc(fixo)}</a>.` : ''}</p>` : '<h3>Envie a ficha no WhatsApp</h3><p>Ela já vai prontinha. É só tocar em enviar.</p>'}

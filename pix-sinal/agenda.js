@@ -82,7 +82,7 @@ export async function marcar(env, s, vagas) {
     const r = await chamar(env, '', 'POST', {
       id: idEvento(s.id, i),
       summary: `${pago ? '' : 'A CONFIRMAR • '}${f.pets?.[i] || 'Pet'} • ${v.unha ? 'Unha' : v.tosa ? 'Banho e tosa' : 'Banho'}${pago ? ` • entrada paga ${reais(s.centavos)}` : ''}`,
-      description: [f.tutor && `Tutor: ${f.tutor}`, f.tel && `WhatsApp: ${f.tel}`, pago ? `Entrada: ${reais(s.centavos)}${vagas.length > 1 ? ' (uma só para todos os pets)' : ''}. Descontar do valor final.\nCódigo: ${s.codigo}` : 'Sem entrada. Para confirmar: fale com o tutor e apague "A CONFIRMAR •" do título. Só aí a vaga fica ocupada.', f.texto && `\n${f.texto}`].filter(Boolean).join('\n'),
+      description: [f.tutor && `Tutor: ${f.tutor}`, f.tel && `WhatsApp: ${f.tel}`, pago ? `Entrada: ${reais(s.centavos)}${vagas.length > 1 ? ' (uma só para todos os pets)' : ''}. Descontar do valor final.\nCódigo: ${s.codigo}` : 'Sem entrada.', '\nPASSAR PARA O BEM PRÁTICO:\n1. Tem vaga nesse horário?\n2. O pet já tem foto? Sem foto = primeira vez.\n3. Confirme com o tutor.\n4. Escreva OK no começo do título.', f.texto && `\n${f.texto}`].filter(Boolean).join('\n'),
       start: { dateTime: new Date(inicio).toISOString() }, end: { dateTime: new Date(inicio + 3600e3).toISOString() },
       extendedProperties: { private: { sinal: s.id } },
     });

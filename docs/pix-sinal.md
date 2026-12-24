@@ -5,8 +5,8 @@ Proposta de transição: tudo pronto, com o interruptor desligado. Enquanto `pay
 ## Como fica quando ligar
 
 1. O cliente responde às perguntas de sempre e confere tudo.
-2. Aparece a pergunta: **"Quer garantir esse horário agora?"** Nos dois casos, a ficha completa cai sozinha na agenda da loja, sem depender do WhatsApp.
-   - **Pagar entrada no Pix:** paga o sinal, a tela confirma sozinha e o horário fica reservado.
+2. Aparece a pergunta: **"Quer prioridade nesse horário?"** Nos dois casos, a ficha completa cai sozinha na agenda da loja, sem depender do WhatsApp.
+   - **Pagar entrada no Pix:** paga o sinal, a tela confirma o pagamento sozinha e o cliente ganha prioridade no horário.
    - **Pedir sem entrada:** o pedido chega marcado como `A CONFIRMAR` e só ocupa a vaga quando a dona confirma. Quem paga tem prioridade.
 3. O WhatsApp vira opcional, para mandar o vídeo e tirar dúvidas. A tela mostra também o telefone fixo.
 
@@ -26,12 +26,12 @@ Se o serviço ou o Google estiverem fora do ar, o site volta sozinho ao caminho 
 | Um interruptor só, no `config.json` | O serviço lê o mesmo arquivo: desligou no site, desligou a cobrança |
 | Vaga ocupada no momento em que o Pix é gerado, por 40 minutos | Duas pessoas não pagam pela mesma vaga |
 | Três formas de confirmar: tela, aviso e conferência a cada 5 minutos | O cliente pode fechar a tela depois de pagar |
-| A agenda do Google manda nas vagas | A dona já usa o celular; se ela muda ou risca um horário, o site acompanha |
+| O Google é o espelho do Bem Prático e a caixa de entrada dos pedidos | O Bem Prático ainda não tem API, e o lançamento manual nele serve para conferir os detalhes do pet |
 | Nome e telefone saem do serviço assim que vão para a agenda | Menos dado de cliente guardado; o resto (dia, horário, valor e código) é apagado após 180 dias |
 
 ## Resolver antes de ligar
 
-- [ ] **Uma agenda só.** O site só enxerga o que está na agenda "Banho e tosa" do Google. O que ficar só no Bem Prático ou numa conversa do WhatsApp **não** segura vaga. A dona precisa passar a marcar tudo nela.
+- [ ] **Dia a dia com a dona.** Combinar quem passa os pedidos do site para o Bem Prático, e quem copia para o Google, na hora, o que é marcado no Bem Prático.
 - [ ] **Valor da entrada.** Deixado em R$ 35, o meio da faixa de R$ 30 a R$ 40 que o Robert imaginou. Falta comparar com o preço do banho mais barato, para a entrada nunca passar do valor final.
 - [ ] **Aviso no celular.** Conferir se o celular da dona notifica quando um pedido novo entra na agenda. Se não notificar, ela precisa abrir a agenda algumas vezes por dia.
 - [ ] **Telefone fixo.** A tela mostra o +55 31 3322-3070. Confirmar que o banho e tosa atende nele.
@@ -39,9 +39,24 @@ Se o serviço ou o Google estiverem fora do ar, o site volta sozinho ao caminho 
 - [ ] **Regra de falta e desistência.** O texto atual só diz: "Se a gente não puder te atender, devolvemos a entrada". Defina o que acontece quando o cliente desiste ou falta.
 - [ ] **Conta que recebe.** De quem é a conta do Mercado Pago.
 
+## Bem Prático e Google: quem faz o quê
+
+O **Bem Prático continua sendo a agenda oficial**. O lançamento nele é manual de propósito: é ali que a loja confere os detalhes do pet, como a foto (sem foto = primeira vez). Ele ainda não tem API de agendamento; segundo o Robert, uma versão futura terá.
+
+A agenda do Google faz dois papéis, no celular da dona:
+
+- **Espelho:** o que é marcado no Bem Prático é copiado para o Google. É só ali que o site consulta o que está ocupado. Horário cheio no Google some do site, e ninguém consegue pagar por ele.
+- **Caixa de entrada:** os pedidos feitos no site chegam ali com a ficha completa, para serem passados ao Bem Prático. Cada evento traz a lista do que conferir.
+
+**O ponto fraco é a cópia manual.** Se alguém marcar no Bem Prático e esquecer de copiar, o site continua oferecendo aquele horário. Por isso a tela promete **prioridade** e avisa: "Se o horário já estiver ocupado, a gente combina outro ou devolve a entrada". Com o espelho em dia por algumas semanas, dá para trocar o texto para "horário reservado".
+
+**Se o Google falhar:** hoje o serviço não cobra, e o pedido segue pelo WhatsApp. Guardar uma cópia da agenda em outro lugar está em estudo.
+
+Quando a API do Bem Prático existir, dá para o site consultar as vagas de verdade e então prometer a reserva.
+
 ## A agenda no celular da dona
 
-Ela usa o aplicativo Google Agenda, normalmente. Só precisa saber isto:
+Ela usa o aplicativo Google Agenda, normalmente. Para ver os pedidos, não precisa saber mais nada. Se quiser controlar o que o site oferece:
 
 | Ela escreve no título | O site entende |
 |---|---|
@@ -49,7 +64,7 @@ Ela usa o aplicativo Google Agenda, normalmente. Só precisa saber isto:
 | `Mel tosa` | 1 vaga e a tosa daquele horário |
 | `2 cães da Ana` | 2 vagas |
 | `Fechado`, `Folga` ou `Bloqueado` | Ninguém marca nesse período (vale para o dia inteiro também) |
-| `A CONFIRMAR • Thor • Banho` (pedido sem entrada) | Ainda não ocupa. Para confirmar, ela apaga `A CONFIRMAR •` do título |
+| `A CONFIRMAR • Thor • Banho` (pedido sem entrada) | Ainda não ocupa. Depois de passar para o Bem Prático, ela escreve `OK` no começo do título |
 | `Cancelado Rex` ou apagar o evento | A vaga volta |
 | `Bob unha` | Não ocupa vaga de banho |
 
