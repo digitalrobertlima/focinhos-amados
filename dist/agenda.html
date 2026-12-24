@@ -24,6 +24,7 @@
   <main id="conteudo" class="app ag">
     <div class="cartao" id="avisar" role="status" hidden><p id="avisar-t"></p><div class="ag-acoes"><a class="btn btn-zap" id="avisar-zap" target="_blank" rel="noopener">Avisar no WhatsApp</a><button type="button" class="btn btn-claro" id="avisar-nao">Agora não</button></div></div>
     <p class="vazio" id="aviso" role="status" hidden></p>
+    <div class="cartao" id="versao-nova" hidden><p id="versao-nova-t"></p><div class="ag-acoes"><button type="button" class="btn btn-principal" id="versao-instalar">Atualizar</button></div></div>
     <div class="cartao" id="lembrete-copia" hidden><p id="lembrete-t"></p><div class="ag-acoes"><button type="button" class="btn btn-principal" data-copia>Guardar cópia</button><button type="button" class="btn btn-claro" id="copia-depois">Amanhã</button></div></div>
 
     <div id="entrada" hidden>
@@ -86,6 +87,7 @@
         <p id="avisos-estado"></p>
         <button type="button" class="btn btn-principal btn-largo" id="avisos-liberar">Deixar os avisos sempre ligados</button>
         <button type="button" class="btn btn-claro btn-largo" id="avisos-testar" style="margin-top:10px">Testar o aviso</button>
+        <h3>Aplicativo</h3><p class="pequeno" id="versao-atual"></p><button type="button" class="btn btn-claro btn-largo" id="versao-procurar">Procurar atualização</button>
       </details>
       <details class="cartao" id="copia"><summary>Cópia no Google</summary>
         <p class="muted pequeno">O arquivo vai trancado: o Google guarda, mas não consegue ler. Só abre com as 12 palavras, que não vão junto.</p>

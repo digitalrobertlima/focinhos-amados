@@ -91,7 +91,7 @@ public class VigiaService extends Service {
   @Override public int onStartCommand(Intent i, int f, int id) {
     if (Build.VERSION.SDK_INT >= 34) startForeground(1, fixa(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(1, fixa());
     if (dados(this).getString("pub", "").isEmpty()) { stopSelf(); return START_NOT_STICKY; }
-    marcarVerificacao(this); conectar(); return START_STICKY;
+    marcarVerificacao(this); conectar(); Atualizador.procurar(this, false); return START_STICKY;
   }
   @Override public void onDestroy() {
     mao.removeCallbacksAndMessages(null);

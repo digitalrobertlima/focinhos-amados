@@ -99,6 +99,8 @@ function pintarAvisos() {
   if (!APP) return; const e = JSON.parse(APP.estado()); const total = (cfg().relays || []).length; const certo = e.avisos && e.bateria;
   $('avisos-app').hidden = false; $('avisos-liberar').hidden = certo;
   $('avisos-estado').textContent = !e.avisos ? 'Os avisos estão desligados neste celular.' : `${e.servidores ? `Ligado: ${e.servidores} de ${total} servidores.` : 'Conectando…'}${certo ? '' : ' Para não falhar com a tela apagada, falta liberar a bateria.'}`;
+  $('versao-atual').textContent = `Versão ${e.versao}. ${{ baixando: 'Procurando…', pronta: 'Há versão nova.', instalando: 'Instalando…' }[e.nova] || e.erroVersao || 'O aplicativo se atualiza sozinho.'}`;
+  $('versao-nova').hidden = e.nova !== 'pronta'; $('versao-nova-t').textContent = `Versão nova do aplicativo: ${e.versaoNova}. ${e.erroVersao || 'Sua agenda e suas palavras continuam aqui.'}`;
 }
 async function guardarCopia() {
   const texto = JSON.stringify({ tipo: TIPO_COPIA, v: 1, ...(await trancar(chaveLocal, JSON.stringify({ itens: lista() }))) });
@@ -355,6 +357,7 @@ function iniciar() {
   }); });
   document.querySelectorAll('[data-copia]').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { await guardarCopia(); } catch (e) { avisar(e.message); } finally { b.disabled = false; window.scrollTo(0, 0); } }));
   if (APP) {
+    $('versao-procurar').addEventListener('click', () => { APP.procurarVersao(); pintarAvisos(); }); $('versao-instalar').addEventListener('click', () => APP.instalarVersao());
     $('avisos-testar').addEventListener('click', () => APP.testarAviso()); $('avisos-liberar').addEventListener('click', () => APP.liberar());
     window.addEventListener('app:pedido', () => { if (sk) sincronizar(); }); window.addEventListener('app:erro', (e) => avisar(e.detail)); window.addEventListener('app:voltou', () => { if (sk) { pintarAvisos(); sincronizar(); } });
   }

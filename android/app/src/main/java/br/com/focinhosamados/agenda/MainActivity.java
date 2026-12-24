@@ -120,8 +120,9 @@ public class MainActivity extends Activity {
     }
   }
 
-  @Override protected void onResume() { super.onResume(); naFrente = true; VigiaService.limparAviso(this); avisarTela("app:voltou", ""); }
+  @Override protected void onResume() { super.onResume(); naFrente = true; VigiaService.limparAviso(this); avisarTela("app:voltou", ""); Atualizador.procurar(this, false); }
   @Override protected void onPause() { naFrente = false; super.onPause(); }
+  @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations() && paraGuardar == null && escolhendo == null) Atualizador.aoSair(this); }
   @Override protected void onDestroy() { if (aberta.get() == this) aberta.clear(); web.destroy(); web = null; super.onDestroy(); }
   @Override public void onBackPressed() { moveTaskToBack(true); }
   @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { super.onRequestPermissionsResult(q, p, r); VigiaService.ligar(this); avisarTela("app:voltou", ""); }
@@ -138,9 +139,12 @@ public class MainActivity extends Activity {
     @JavascriptInterface public String estado() {
       try {
         return new JSONObject().put("servidores", VigiaService.conectados()).put("avisos", podeAvisar())
+          .put("versao", BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")").put("nova", Atualizador.estado()).put("versaoNova", Atualizador.versaoNova()).put("erroVersao", Atualizador.erro())
           .put("bateria", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())).toString();
       } catch (Exception e) { return "{}"; }
     }
+    @JavascriptInterface public void procurarVersao() { Atualizador.procurar(MainActivity.this, true); }
+    @JavascriptInterface public void instalarVersao() { runOnUiThread(() -> Atualizador.pedir(MainActivity.this)); }
     @JavascriptInterface public void testarAviso() { VigiaService.avisar(MainActivity.this, "Teste de aviso", "É assim que um pedido novo aparece."); }
     @SuppressLint("BatteryLife")
     @JavascriptInterface public void liberar() {

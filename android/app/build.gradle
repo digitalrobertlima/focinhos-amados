@@ -15,17 +15,18 @@ android {
     applicationId 'br.com.focinhosamados.agenda'
     minSdk 26
     targetSdk 34
-    versionCode n[0] * 10000 + n[1] * 100 + n[2]
+    versionCode((n[0] * 10000 + n[1] * 100 + n[2]) * 10000 + ((findProperty("numero") ?: "0") as int)) // o número cresce a cada montagem
     versionName versao
   }
   signingConfigs { teste { storeFile new File(rootDir, 'chave-de-teste.jks'); storePassword 'focinhosteste'; keyAlias 'teste'; keyPassword 'focinhosteste' } }
   // Chave pública de propósito e só para o teste. A versão oficial terá outra chave, guardada fora do repositório, e outro nome de pacote.
   buildTypes {
-    debug { applicationIdSuffix '.teste'; signingConfig signingConfigs.teste }
-    release { applicationIdSuffix '.teste'; signingConfig signingConfigs.teste; minifyEnabled false }
+    debug { buildConfigField 'String', 'VERSOES', '"https://github.com/digitalrobertlima/focinhos-amados/releases/download/app-candidato/"'; applicationIdSuffix '.teste'; signingConfig signingConfigs.teste }
+    release { buildConfigField 'String', 'VERSOES', '"https://github.com/digitalrobertlima/focinhos-amados/releases/download/app-teste/"'; applicationIdSuffix '.teste'; signingConfig signingConfigs.teste; minifyEnabled false }
   }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   sourceSets { main { assets.srcDirs += web.get().asFile } }
+  buildFeatures { buildConfig true }
   lint { checkReleaseBuilds false }
 }
 tasks.named('preBuild') { dependsOn copiarWeb }
