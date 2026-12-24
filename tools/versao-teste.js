@@ -2,6 +2,7 @@
 /* Transforma esta pasta na versão de teste (branch `teste`, GitHub Pages). Não rode na branch oficial.
    - faixa "Versão de teste" em todas as páginas; fora dos buscadores
    - sem Meta Pixel nem tag do Google, para o teste não sujar os anúncios
+   - agenda da loja LIGADA, com a chave de teste
    - [TESTE] no começo das mensagens que vão para o WhatsApp da loja */
 const fs = require('fs');
 const path = require('path');
@@ -15,6 +16,10 @@ for (const f of fs.readdirSync(raiz).filter((x) => x.endsWith('.html'))) {
   if (/<script[^>]*(gtm\.js|google-tag\.js|pixel\.js)/.test(s)) throw new Error(`Sobrou rastreador em ${f}`);
   fs.writeFileSync(arq, s);
 }
+// Liga a agenda só aqui, com o código público da agenda de TESTE do Robert e um endereço de aviso só do teste.
+const TESTE = { chave: '3a21d218ffcd4dafbc2c1c139157fa2dca3ca2bc3ba5344f3576fb18a1db54ea', aviso: 'https://ntfy.sh/focinhos-teste-d5fcafee7f5d' };
+const cfg = path.join(raiz, 'config.json'); fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/("agendaLoja": \{[\s\S]*?"aviso": )"[^"]*"/, `$1"${TESTE.aviso}"`));
+require('child_process').execFileSync('node', ['--no-warnings', path.join(__dirname, 'agenda-loja.js'), 'ligar', TESTE.chave], { env: { ...process.env, RAIZ: raiz }, stdio: 'inherit' });
 const core = path.join(raiz, 'assets/js/core.js'); let c = fs.readFileSync(core, 'utf8');
 if (!c.includes('[TESTE]')) {
   const novo = c.replace("encodeURIComponent(texto || '')", "encodeURIComponent('[TESTE] ' + (texto || ''))");

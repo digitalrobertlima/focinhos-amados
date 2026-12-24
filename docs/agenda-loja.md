@@ -7,7 +7,7 @@ Proposta de transição. Enquanto `agendaLoja.ativo` for `false` no `config.json
 **Site → nossa agenda (aplicativo da dona) → Bem Prático.**
 
 1. O cliente responde às perguntas de sempre. No fim, escolhe **pagar a entrada no Pix** (tem prioridade) ou **pedir sem entrada**.
-2. O pedido é criptografado no celular dele e vai para cinco servidores da rede Nostr. Só a loja abre.
+2. O pedido é criptografado no celular dele e vai para quatro servidores da rede Nostr. Só a loja abre.
 3. De manhã, a dona abre `agenda.html` e vê "Falta passar para o Bem Prático". Combina pelo **WhatsApp**, usa **Mudar horário** se precisar, **copia a ficha**, marca no Bem Prático e toca em **Já passei**.
 4. O horário confirmado some do site.
 
@@ -30,7 +30,7 @@ O lançamento no Bem Prático é manual de propósito: é ali que a loja confere
 | Caiu | O que acontece |
 |---|---|
 | WhatsApp | Os pedidos continuam chegando. A dona toca em Mais → **Ligar** e fala com o cliente |
-| Até três dos cinco servidores | Nada muda. Quando voltam vazios, o aplicativo devolve os dados |
+| Até dois dos quatro servidores | Nada muda. Quando voltam vazios, o aplicativo devolve os dados |
 | Todos os servidores | O site volta ao caminho de hoje, pelo WhatsApp. O aplicativo funciona e envia depois |
 | Internet da loja, ou o próprio site | O aplicativo abre do celular, com a última agenda |
 | Bem Prático | Tudo o que passou pelo aplicativo está na tela, no mesmo desenho |
@@ -53,7 +53,7 @@ Feita em 24/12/2026, olhando o código e os endereços que o site usa.
 
 | Peça | Depende de | Situação |
 |---|---|---|
-| Pedidos e agenda | Cinco servidores públicos independentes | **Independente.** Troca-se qualquer um. Falta testar com os servidores reais |
+| Pedidos e agenda | Quatro servidores públicos, de três donos | **Independente.** Troca-se qualquer um. Testados de verdade em 24/12/2026 |
 | Cópia da agenda | Celular da dona, servidores e papel | **Independente** |
 | Pix | Banco e Banco Central | Não tem como evitar. Sem intermediário e sem taxa de gateway |
 | Aviso de pedido novo | ntfy, sem conta | Um servidor só, trocável. Se cair, os pedidos chegam do mesmo jeito |
@@ -133,5 +133,5 @@ O segundo comando é opcional. Sem ele, só há pedidos, sem entrada.
 6. Telefone fixo retirado do site.
 7. Google volta só como cofre de uma cópia trancada, nunca como peça de que a agenda dependa.
 8. Tudo começa na versão de teste. Aprovada, vira a versão 0.5, na branch `v0.5.x`, e a `v0.4.x` fica de reserva.
-9. Primeiro teste com servidores reais: 1 de 5 passou, mas o teste tinha um defeito (pedido com data de 2020, já vencido). Corrigido na 0.5.1; falta repetir.
+9. Primeiro teste com servidores reais: 1 de 5 passou, mas o teste tinha um defeito (pedido com data de 2020, já vencido). Corrigido e repetido: 4 de 11 passaram (`relay.primal.net`, `nos.lol`, `nostr.data.haus`, `nostr.mom`) e viraram os oficiais. `nos.lol` e `nostr.mom` são do mesmo dono: contam como um só ponto de falha. Damus e Snort aceitavam o pedido e não devolviam; o aplicativo passou a se identificar antes de ler, falta repetir com eles. `relay.nos.social` não aceita o tipo de documento da agenda.
 10. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.

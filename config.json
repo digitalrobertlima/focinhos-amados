@@ -79,25 +79,22 @@
   },
   "agendaLoja": {
     "_comment": "Agenda própria da loja (rede Nostr), sem conta em lugar nenhum. É este interruptor que liga e desliga. Use: node tools/agenda-loja.js. Guia: docs/agenda-loja.md",
-    "ativo": false,
-    "chave": "",
+    "ativo": true,
+    "chave": "3a21d218ffcd4dafbc2c1c139157fa2dca3ca2bc3ba5344f3576fb18a1db54ea",
     "relays": [
       "wss://relay.primal.net",
       "wss://nos.lol",
-      "wss://relay.nos.social",
-      "wss://relay.snort.social",
-      "wss://nostr.data.haus"
+      "wss://nostr.data.haus",
+      "wss://nostr.mom"
     ],
     "_reservas": "Só para o botão Testar os servidores. O site não usa estes.",
     "reservas": [
       "wss://relay.damus.io",
-      "wss://nostr.mom",
+      "wss://relay.snort.social",
       "wss://offchain.pub",
-      "wss://relay.0xchat.com",
-      "wss://nostr.oxtr.dev",
       "wss://nostr.bitcoiner.social"
     ],
-    "aviso": "",
+    "aviso": "https://ntfy.sh/focinhos-teste-d5fcafee7f5d",
     "entrada": 35,
     "_pix": "Entrada por Pix direto na conta da loja. Tipo: celular, CPF, CNPJ, e-mail ou aleatória. Sem chave = só pedidos, sem Pix.",
     "pix": {
@@ -107,7 +104,7 @@
     },
     "politica": "Se o horário já estiver ocupado, a gente combina outro ou devolve a entrada."
   },
-  "appVersion": "v0.5.1",
+  "appVersion": "v0.4.13",
   "waTemplates": {
     "agendar": "📅 *AGENDAMENTO* — FOCINHOS AMADOS (BH)\n\n🐾 *Pets*\n{petsLista}\n\n⏰ *Quando*\n{dataPreferida} • Chegada: {janela}\n\n🚕 *Como vem*\n{transporte}\n\n👤 *Tutor*\n{tutorNome} • 📞 {tutorTelefone}{videoNota}"
   }
