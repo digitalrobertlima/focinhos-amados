@@ -34,7 +34,18 @@ O lançamento no Bem Prático é manual de propósito: é ali que a loja confere
 | Todos os servidores | O site volta ao caminho de hoje, pelo WhatsApp. O aplicativo funciona e envia depois |
 | Internet da loja, ou o próprio site | O aplicativo abre do celular, com a última agenda |
 | Bem Prático | Tudo o que passou pelo aplicativo está na tela, no mesmo desenho |
+| Conta do Google | Nada. Ela só guarda uma cópia a mais |
 | Banco | Sem Pix. O cliente pede sem entrada |
+
+## Cópia no Google Drive
+
+Uma camada a mais, além do celular e dos servidores. Não precisa registrar nada no Google: usa a conta que já está no aparelho.
+
+- **Guardar:** "Cópia no Google" → **Guardar cópia no Google** → escolher **Drive** → **Salvar**. O aplicativo lembra depois de 7 dias. Não é automático.
+- **O que vai:** um arquivo `.txt` trancado, com a agenda toda. O Google não consegue ler. As 12 palavras **não** vão junto e nunca devem ser guardadas no Google.
+- **Trazer de volta:** no celular novo, digitar as 12 palavras, criar o PIN e, em "Cópia no Google", escolher o arquivo mais novo. Vale a mudança mais nova de cada horário, então uma cópia antiga não desfaz nada.
+- Sem as 12 palavras, a cópia não abre.
+- O aplicativo sabe que entregou o arquivo ao Drive, mas não que o envio terminou. Confira no Drive.
 
 ## Verificação de ponta a ponta: do que ainda dependemos
 
@@ -79,9 +90,11 @@ Feita em 24/12/2026, olhando o código e os endereços que o site usa.
 | `proposta-pix-sinal` | Onde a proposta é desenvolvida. Não publica nada |
 | `teste` | A proposta com faixa "Versão de teste", sem rastreadores e com `[TESTE]` nas mensagens da loja. Para o GitHub Pages |
 
-A `teste` é gerada a partir da proposta com `node tools/versao-teste.js`. **Nunca junte a `teste` na `v0.4.x`**: para publicar de verdade, junta-se a proposta.
+A `teste` é gerada a partir da proposta com `node tools/versao-teste.js`. **Nunca publique a `teste` no site oficial.**
 
 Para ver no ar: GitHub → Settings → Pages → Branch → `teste` → Save. Depois do teste, volte para `v0.4.x`.
+
+**Quando a versão for aprovada:** criar a `v0.5.x` a partir da proposta e, na DigitalOcean, trocar a branch do aplicativo de `v0.4.x` para `v0.5.x`. A `v0.4.x` fica intacta: se algo der errado, basta voltar a branch.
 
 As 12 palavras criadas no teste são descartáveis. A agenda oficial fica em outro endereço e terá as próprias palavras.
 
@@ -118,4 +131,6 @@ O segundo comando é opcional. Sem ele, só há pedidos, sem entrada.
 4. Rede Nostr no lugar do serviço central. As 12 palavras combinam com o que a dona já usa.
 5. As 12 palavras passaram do inglês para o português: só a dona usa, e fica mais fácil anotar e digitar.
 6. Telefone fixo retirado do site.
-7. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.
+7. Google volta só como cofre de uma cópia trancada, nunca como peça de que a agenda dependa.
+8. Tudo começa na versão de teste. Aprovada, vira a versão 0.5, na branch `v0.5.x`, e a `v0.4.x` fica de reserva.
+9. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.

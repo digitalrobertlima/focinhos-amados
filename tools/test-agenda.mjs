@@ -195,6 +195,23 @@ await caso('celular perdido e dois servidores apagados: as 12 palavras trazem tu
   await p.evaluate(() => { window.confirm = () => true; [...document.querySelectorAll('.ag-linha')].find((x) => /BOLT/i.test(x.innerText)).open = true; }); await p.clica('.ag-linha[open]', 'Cancelar'); await new Promise((ok) => setTimeout(ok, 2000)); await dona.click('#atualizar'); await dona.ate('#lista', /BOLT\)?\s*Cancelado/);
   await p.click('#tudo > details:last-of-type summary'); await p.click('#testar'); await p.waitForFunction(() => document.querySelectorAll('#teste li').length === 3 && !/não serve/.test(document.getElementById('teste').innerText)); assert.deepEqual(p.erros, []);
 });
+await caso('cópia no Google: vai trancada, avisa quando atrasa e traz a agenda de volta sem servidor nenhum', async () => {
+  const esperado = await dona.texto('#lista'); assert.match(await dona.texto('#lembrete-copia'), /ainda não tem cópia/); await dona.foto('d1-lembrete');
+  await dona.evaluate(() => { navigator.canShare = (x) => x.files.every((f) => /\.txt$/.test(f.name) && f.type === 'text/plain'); navigator.share = async () => { throw new DOMException('', 'AbortError'); }; });
+  await dona.click('#lembrete-copia [data-copia]'); await new Promise((ok) => setTimeout(ok, 400)); assert.equal(await dona.$eval('#lembrete-copia', (e) => e.hidden), false); // desistiu: não conta como cópia
+  await dona.evaluate(() => { navigator.share = async (x) => { window.__copia = { nome: x.files[0].name, texto: await x.files[0].text() }; }; });
+  await dona.click('#lembrete-copia [data-copia]'); await dona.ate('#aviso', /Cópia entregue/); const c = await dona.evaluate(() => window.__copia);
+  assert.match(c.nome, /^agenda-focinhos-\d{4}-\d\d-\d\d\.txt$/); assert.ok(!/rex|paula|thor|98888|itens|pub/i.test(Buffer.from(JSON.parse(c.texto).d, 'base64').toString('latin1') + Object.keys(JSON.parse(c.texto)).join()) && !WORDS.some((w) => c.texto.includes(` ${w} `)));
+  assert.equal(await dona.$eval('#lembrete-copia', (e) => e.hidden), true); await dona.click('#copia summary'); assert.match(await dona.texto('#copia-quando'), /hoje/); await dona.foto('d2-copia');
+  const arq = path.join(copia, c.nome); fs.writeFileSync(arq, c.texto); const ruim = path.join(copia, 'foto.txt'); fs.writeFileSync(ruim, 'oi');
+  R.forEach((r) => { r.modo = 'fora'; });
+  const novo = async (palavras) => { const p = await abrir(); await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])'); await p.click('#ja-tenho'); await p.type('#digitadas', palavras); await p.click('#e-digitar button'); await p.type('#pin1', '135791'); await p.type('#pin2', '135791'); await p.click('#e-pin button'); await p.waitForSelector('#tudo:not([hidden])'); return p; };
+  const p = await novo(WORDS.join(' ')); await p.ate('#aviso', /Sem conexão/); assert.equal(await p.$(`[data-dia="${DIA}"]`), null); const entrada = await p.$('#copia-arquivo');
+  await entrada.uploadFile(ruim); await p.ate('#aviso', /não é uma cópia/); await entrada.uploadFile(arq); await p.waitForSelector(`[data-dia="${DIA}"]`); await p.evaluate((d) => document.querySelector(`[data-dia="${d}"]`).click(), DIA); assert.equal(await p.texto('#lista'), esperado);
+  const outra = await novo(generateSeedWords()); await (await outra.$('#copia-arquivo')).uploadFile(arq); await outra.ate('#aviso', /outra agenda/); assert.equal(await outra.$(`[data-dia="${DIA}"]`), null);
+  R.forEach((r) => { r.modo = 'normal'; r.ev.clear(); }); await p.click('#atualizar'); await p.ate('#quando', /em dia/); assert.ok(R.every((r) => [...r.ev.values()].some((e) => N.abrirDia(e, privateKeyFromSeedWords(WORDS.join(' ')))?.dia === DIA))); // devolve a agenda aos servidores
+  const n = await p.texto('#lista'); await (await p.$('#copia-arquivo')).uploadFile(arq); await p.ate('#aviso', /já estava aqui/); assert.equal(await p.texto('#lista'), n); assert.deepEqual(p.erros, []); assert.deepEqual(dona.erros, []);
+});
 await caso('tudo fora do ar: o cliente cai no caminho do WhatsApp de hoje', async () => {
   R.forEach((r) => { r.modo = 'fora'; }); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('pedido'); await p.toca('Pagar entrada'); await p.ate('.wz-tela:last-child', /Não consegui enviar/);
   await p.toca('Pedir sem entrada'); await p.espera('final'); assert.match(await p.texto('.final'), /Agora é só confirmar no WhatsApp![\s\S]*Enviar no WhatsApp/); assert.deepEqual(p.avisos, []);

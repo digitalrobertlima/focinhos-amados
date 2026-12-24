@@ -13,8 +13,8 @@
   <link rel="apple-touch-icon" href="assets/img/pwa-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Agenda">
-  <link rel="stylesheet" href="assets/css/app.css?v=0.4.12">
-  <link rel="stylesheet" href="assets/css/agenda.css?v=0.4.12">
+  <link rel="stylesheet" href="assets/css/app.css?v=0.5.0">
+  <link rel="stylesheet" href="assets/css/agenda.css?v=0.5.0">
 </head>
 <body data-page="agenda">
   <header class="topo">
@@ -24,6 +24,7 @@
   <main id="conteudo" class="app ag">
     <div class="cartao" id="avisar" role="status" hidden><p id="avisar-t"></p><div class="ag-acoes"><a class="btn btn-zap" id="avisar-zap" target="_blank" rel="noopener">Avisar no WhatsApp</a><button type="button" class="btn btn-claro" id="avisar-nao">Agora não</button></div></div>
     <p class="vazio" id="aviso" role="status" hidden></p>
+    <div class="cartao" id="lembrete-copia" hidden><p id="lembrete-t"></p><div class="ag-acoes"><button type="button" class="btn btn-principal" data-copia>Guardar cópia</button><button type="button" class="btn btn-claro" id="copia-depois">Amanhã</button></div></div>
 
     <div id="entrada" hidden>
       <form class="cartao" id="e-abrir"><h1>Agenda da loja</h1>
@@ -81,6 +82,15 @@
           <div class="campo"><label for="f-hora">Hora</label><select id="f-hora" class="entrada"></select></div></div>
           <button class="btn btn-claro btn-largo">Fechar</button>
         </form></details>
+      <details class="cartao" id="copia"><summary>Cópia no Google</summary>
+        <p class="muted pequeno">O arquivo vai trancado: o Google guarda, mas não consegue ler. Só abre com as 12 palavras, que não vão junto.</p>
+        <p class="pequeno" id="copia-quando"></p>
+        <button type="button" class="btn btn-principal btn-largo" data-copia>Guardar cópia no Google</button>
+        <p class="muted pequeno" style="margin-top:8px">Na lista que abrir, escolha <b>Drive</b> e toque em <b>Salvar</b>.</p>
+        <h3>Trazer uma cópia de volta</h3>
+        <p class="muted pequeno">Use se a agenda sumir. Escolha no Drive o arquivo mais novo. Nada do que já está aqui é apagado.</p>
+        <label class="btn btn-claro btn-largo" for="copia-arquivo">Escolher o arquivo</label><input type="file" id="copia-arquivo" accept=".txt,text/plain" class="sr-only">
+      </details>
       <details class="cartao"><summary>Ajustes e segurança</summary>
         <p class="muted pequeno">Código público da loja. Pode mostrar: ele só serve para o site saber a quem mandar os pedidos.</p>
         <code class="ag-codigo" id="meu-codigo"></code>
@@ -92,8 +102,8 @@
       <button type="button" class="btn-texto" id="sair">Apagar deste celular</button>
     </div>
   </main>
-  <script src="assets/js/config.js?v=0.4.12" defer></script>
-  <script src="assets/js/core.js?v=0.4.12" defer></script>
-  <script type="module" src="assets/js/agenda-loja.js?v=0.4.12"></script>
+  <script src="assets/js/config.js?v=0.5.0" defer></script>
+  <script src="assets/js/core.js?v=0.5.0" defer></script>
+  <script type="module" src="assets/js/agenda-loja.js?v=0.5.0"></script>
 </body>
 </html>
