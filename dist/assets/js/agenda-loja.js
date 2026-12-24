@@ -13,8 +13,8 @@ const NOMES = { banho: 'Banho', tosa: 'Banho e tosa', unha: 'Unha', fechado: 'Fe
 const ICONES = { banho: '🛁', tosa: '🛁✂️', unha: '🐾', fechado: '🔒' };
 const DIA_MS = 864e5;
 let sk = null; let pub = ''; let chaveLocal = null; let palavras = ''; let dia = '';
-let A = null; // { itens: {id: item}, sujos: [dias], ultima: ms, vagas: '', vagasEm: s, completa: ms, relogio: s }
-const vazia = () => ({ itens: {}, sujos: [], ultima: 0, vagas: '', vagasEm: 0, completa: 0, relogio: 0 });
+let A = null; // { itens: {id: item}, sujos: [dias], ultima: ms, vagas: '', vagasEm: s, completa: ms, relogio: s, copia: ms, copiaDepois: ms }
+const vazia = () => ({ itens: {}, sujos: [], ultima: 0, vagas: '', vagasEm: 0, completa: 0, relogio: 0, copia: 0, copiaDepois: 0 });
 
 /* ---------- Guardar neste celular, sempre criptografado ---------- */
 const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -84,6 +84,37 @@ async function juntar(eventos) {
     lista().filter((i) => i.id.startsWith(`${antigo}-`) && i.estado === 'pedido' && !i.bp && !i.segura && i.criado <= p.itens[0].criado).forEach((i) => { A.itens[i.id] = { ...i, estado: 'cancelado', mudou: i.mudou + 1 }; sujar(i.dia); });
   }
   return { la, novos };
+}
+/* ---------- Cópia de segurança: um arquivo trancado, que a dona guarda no Google Drive (ou onde quiser) ---------- */
+const TIPO_COPIA = 'agenda-focinhos';
+function pintarCopia() {
+  const dias = Math.floor((Date.now() - A.copia) / DIA_MS); const ha = dias < 1 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} dias`;
+  $('copia-quando').textContent = A.copia ? `Última cópia: ${ha}.` : 'Nenhuma cópia feita por este celular.';
+  $('lembrete-copia').hidden = !ativos().length || Date.now() - A.copia < 7 * DIA_MS || Date.now() < A.copiaDepois;
+  $('lembrete-t').textContent = A.copia ? `A última cópia da agenda no Google foi ${ha}.` : 'A agenda ainda não tem cópia no Google.';
+}
+async function guardarCopia() {
+  const texto = JSON.stringify({ tipo: TIPO_COPIA, v: 1, ...(await trancar(chaveLocal, JSON.stringify({ itens: lista() }))) });
+  const nome = `agenda-focinhos-${hoje()}.txt`; const arquivo = new File([texto], nome, { type: 'text/plain' });
+  if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+    try { await navigator.share({ files: [arquivo], title: nome }); } catch (e) { if (e.name === 'AbortError') return; throw new Error('O celular não deixou enviar a cópia. Tente de novo.'); }
+    avisar('Cópia entregue. Confira se o arquivo apareceu no Drive.');
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(arquivo); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    avisar('O arquivo foi para os Downloads deste aparelho. Envie para o Google Drive.');
+  }
+  A.copia = Date.now(); await salvar(); pintarCopia();
+}
+async function trazerCopia(arquivo) {
+  let x = null; try { x = JSON.parse(await arquivo.text()); } catch { /* cai no aviso abaixo */ }
+  if (!x || x.tipo !== TIPO_COPIA) throw new Error('Este arquivo não é uma cópia da agenda.');
+  let itens; try { itens = JSON.parse(await destrancar(chaveLocal, x)).itens; } catch { throw new Error('Esta cópia é de outra agenda ou está estragada. Ela só abre com as 12 palavras de quando foi feita.'); }
+  let n = 0;
+  for (const i of Array.isArray(itens) ? itens : []) { // vale a mudança mais nova, como entre dois celulares
+    if (!valido(i)) continue; const meu = A.itens[i.id];
+    if (!meu || i.mudou > meu.mudou) { A.itens[i.id] = i; n++; if (i.dia >= hoje()) sujar(i.dia); }
+  }
+  await salvar(); desenhar(); avisar(n ? `Cópia trazida de volta: ${n} ${n === 1 ? 'horário' : 'horários'}.` : 'Tudo o que está nesta cópia já estava aqui.'); sincronizarLogo();
 }
 let rodando = null; let denovo = false; let relogioSync = null;
 function sincronizarLogo() { clearTimeout(relogioSync); relogioSync = setTimeout(sincronizar, 700); }
@@ -184,7 +215,7 @@ function desenhar(sempre = true) {
   $('entrada').hidden = true; $('tudo').hidden = false;
   const h = hoje(); if (!dia || dia < h) dia = h;
   const falta = ativos().filter((i) => !i.bp && i.tipo !== 'fechado' && i.dia >= h);
-  $('falta').hidden = !falta.length;
+  pintarCopia(); $('falta').hidden = !falta.length;
   $('falta-t').textContent = `Falta passar para o Bem Prático: ${falta.length}`;
   $('falta-lista').innerHTML = falta.map((i) => cartao(i, true)).join('');
   const dias = new Set([h, dia, ...ativos().map((i) => i.dia).filter((d) => d >= h)]);
@@ -292,6 +323,9 @@ function iniciar() {
     try { await destrancar(await chaveDoPin(pin, deB64(x.sal)), x); } catch { throw new Error('PIN incorreto.'); }
     $('palavras-ver').innerHTML = palavras.split(' ').map((p) => `<li>${esc(p)}</li>`).join(''); setTimeout(() => { $('palavras-ver').innerHTML = ''; }, 60000);
   }); });
+  document.querySelectorAll('[data-copia]').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { await guardarCopia(); } catch (e) { avisar(e.message); } finally { b.disabled = false; window.scrollTo(0, 0); } }));
+  $('copia-depois').addEventListener('click', () => { A.copiaDepois = Date.now() + DIA_MS; salvar(); pintarCopia(); });
+  $('copia-arquivo').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await trazerCopia(f); } catch (x) { avisar(x.message); } window.scrollTo(0, 0); });
   $('testar').addEventListener('click', async (e) => { // grava e lê de volta em cada servidor
     e.target.disabled = true; $('teste').innerHTML = '';
     await Promise.all(cfg().relays.map(async (url) => {

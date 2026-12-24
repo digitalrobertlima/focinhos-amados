@@ -1,4 +1,5 @@
-## 0.4.12
+## 0.5.0
+- Cópia da agenda no Google Drive: arquivo trancado, lembrete semanal e botão para trazer de volta.
 - Agenda própria da loja, **desligada**: `config.json` → `agendaLoja.ativo`. Desligada, o agendamento não muda e o site não faz nenhum pedido a mais. Guia em `docs/agenda-loja.md`.
 - Sem conta em lugar nenhum: os pedidos vão criptografados para vários servidores Nostr. Só a loja abre.
 - Nova página `agenda.html`, o aplicativo da dona: 12 palavras em português e PIN, WhatsApp do cliente com a mensagem começada, mudar horário, copiar a ficha para o Bem Prático, marcar e fechar. Funciona sem internet.
