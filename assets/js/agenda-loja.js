@@ -192,26 +192,26 @@ function cartao(i, falta) {
     ${falta ? `<p class="muted">${esc(FA.dataLonga(i.dia))}</p>` : ''}
     <h3><b>${esc(i.hora)}</b> ${esc(i.pet || 'Pet')}</h3>
     <p>${NOMES[i.tipo]}${i.tutor ? ` · ${esc(i.tutor)}` : ''}${i.taxi ? ' · Táxi Dog' : ''}</p>
-    ${i.entrada ? `<span class="ag-marca">Entrada recebida: ${reais(i.entrada)}</span>` : i.pix && !canc ? `<span class="ag-marca espera">Conferir Pix no banco: ${reais(i.pix)} · ${esc(i.codigo)}</span>` : ''}
+    ${i.entrada ? `<span class="ag-marca">Sinal pago: ${reais(i.entrada)}</span>` : i.pix && !canc ? `<span class="ag-marca espera">Conferir Pix no banco: ${reais(i.pix)} · ${esc(i.codigo)}</span>` : ''}
     ${canc ? '<span class="ag-marca espera">Cancelado</span>' : i.estado === 'pedido' ? '<span class="ag-marca espera">A confirmar</span>' : ''}
     ${!canc && i.bp ? '<span class="ag-marca">No Bem Prático ✓</span>' : ''}
     ${canc ? '' : `<div class="ag-acoes">
       ${f ? `<a class="btn btn-zap" href="${esc(linkCliente(i, `É sobre ${doQue(i)}, ${quando(i.dia, i.hora)}.`))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       ${b('horario', 'Mudar horário')}
-      ${i.pix && !i.entrada ? b('pix', 'O Pix caiu') : ''}
       ${falta ? b('copiar', 'Copiar ficha') + b('bp', 'Já passei', 'principal') : ''}</div>
+      <div class="ag-sinal" role="group" aria-label="Sinal"><b>Sinal</b>${b('semSinal', 'Não pagou').replace('<button', `<button aria-pressed="${!i.entrada}"`)}${b('sinal', 'Pagou').replace('<button', `<button aria-pressed="${!!i.entrada}"`)}</div>
       <form class="ag-mudar" data-id="${esc(i.id)}" hidden><div class="ag-2">
         <div class="campo"><label>Novo dia<input class="entrada" type="date" name="dia" value="${esc(i.dia)}" required></label></div>
         <div class="campo"><label>Nova hora<input class="entrada" type="time" name="hora" value="${esc(i.hora)}" required></label></div></div>
         <button class="btn btn-principal btn-largo">Salvar novo horário</button></form>
     <details${falta ? '' : ' open'}><summary>Mais</summary>${i.texto ? `<pre>${esc(i.texto)}</pre>` : ''}
-      <div class="ag-acoes">${f ? `<a class="btn btn-claro" href="tel:+${f}">Ligar</a>` : ''}${falta ? '' : b('copiar', 'Copiar ficha')}${i.bp ? b('desfazerBp', 'Não passei') : ''}${i.entrada ? b('desfazerPix', 'O Pix não caiu') : ''}${b('cancelar', 'Cancelar')}</div></details>`}</article>`;
+      <div class="ag-acoes">${f ? `<a class="btn btn-claro" href="tel:+${f}">Ligar</a>` : ''}${falta ? '' : b('copiar', 'Copiar ficha')}${i.bp ? b('desfazerBp', 'Não passei') : ''}${b('cancelar', 'Cancelar')}</div></details>`}</article>`;
 }
 /* Linha do dia, no mesmo desenho da agenda do Bem Prático: início e fim, TUTOR (PET) e ícones. Tocar abre as ações. */
 function linha(i) {
   const est = i.estado === 'cancelado' ? 'cancelado' : i.estado === 'pedido' ? 'espera' : i.bp ? 'ok' : 'falta';
   const quem = i.tipo === 'fechado' ? 'Fechado' : i.tutor ? `${i.tutor} (${i.pet})` : i.pet;
-  const extra = [{ cancelado: 'Cancelado', espera: 'A confirmar', falta: 'Falta passar', ok: '' }[est], i.entrada ? 'entrada recebida' : i.pix && est !== 'cancelado' ? 'conferir Pix' : ''].filter(Boolean).join(' · ');
+  const extra = [{ cancelado: 'Cancelado', espera: 'A confirmar', falta: 'Falta passar', ok: '' }[est], i.entrada ? 'sinal pago' : i.pix && est !== 'cancelado' ? 'conferir Pix' : ''].filter(Boolean).join(' · ');
   return `<details class="ag-linha ${est}"><summary>
     <span class="h"><b>${esc(i.hora || 'Dia todo')}</b>${i.fim ? `<small>${esc(i.fim)}</small>` : ''}</span>
     <span class="q"><b>${esc(quem)}</b>${extra ? `<small>${extra}</small>` : ''}</span>
@@ -219,7 +219,7 @@ function linha(i) {
     ${cartao(i, false)}</details>`;
 }
 const ficha = (i) => [`Pet: ${i.pet}`, `Serviço: ${NOMES[i.tipo]}`, `Dia: ${i.dia.split('-').reverse().join('/')} às ${i.hora}${i.fim ? ` até ${i.fim}` : ''}`, i.taxi && 'Transporte: Táxi Dog', i.tutor && `Tutor: ${i.tutor}`, i.tel && `Telefone: ${i.tel}`,
-  i.entrada && `Entrada recebida: ${reais(i.entrada)} (descontar do valor final)`, i.pix && !i.entrada && `Pix a conferir: ${reais(i.pix)}, código ${i.codigo}`, i.texto && `\n${i.texto}`].filter(Boolean).join('\n');
+  i.entrada && `Sinal pago: ${reais(i.entrada)} (descontar do valor final)`, i.pix && !i.entrada && `Pix a conferir: ${reais(i.pix)}, código ${i.codigo}`, i.texto && `\n${i.texto}`].filter(Boolean).join('\n');
 const ocupada = () => document.querySelector('.ag-mudar:not([hidden]), .ag-linha[open], .ag-item details[open]:not(.ag-linha details), #tudo > details[open]');
 function desenhar(sempre = true) {
   if (!sempre && ocupada()) return;
@@ -244,8 +244,14 @@ async function agir(b) {
   if (acao === 'horario') { const f = b.closest('.ag-item').querySelector('.ag-mudar'); f.hidden = !f.hidden; }
   if (acao === 'bp') mudar(i, { bp: 1, estado: 'confirmado' }); // se está no Bem Prático, está marcado
   if (acao === 'desfazerBp') mudar(i, { bp: 0 });
-  if (acao === 'pix' && confirm(`Você viu no banco o Pix de ${reais(i.pix)}? Não confie em comprovante enviado pelo cliente.`)) mudar(i, { entrada: i.pix });
-  if (acao === 'desfazerPix') mudar(i, { entrada: 0 });
+  if (acao === 'sinal') { // vale para qualquer agendamento: Pix pelo site, Mercado Pago, dinheiro ou combinado no WhatsApp
+    const padrao = i.entrada || i.pix || Math.round((cfg().entrada || 0) * 100);
+    const t = prompt(`Quanto ${i.tutor ? i.tutor.split(' ')[0] : 'o cliente'} pagou de sinal, em reais?\n\nConfira antes no banco ou no Mercado Pago. Não confie em comprovante enviado pelo cliente.`, (padrao / 100).toFixed(2).replace('.', ','));
+    if (t === null) return; const n = Math.round(Number(t.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100);
+    if (!(n > 0 && n <= 200000)) { avisar('Não entendi o valor do sinal. Digite só o número, como 35,00.'); return; }
+    mudar(i, { entrada: n });
+  }
+  if (acao === 'semSinal' && i.entrada && confirm(`Tirar o sinal de ${reais(i.entrada)} deste agendamento?`)) mudar(i, { entrada: 0 });
   if (acao === 'cancelar') {
     if (i.tipo === 'fechado') { mudar(i, { estado: 'cancelado' }); return; }
     if (!confirm(`Cancelar ${i.pet} às ${i.hora}?${i.entrada ? '\n\nA entrada não é devolvida sozinha: faça a devolução no aplicativo do banco.' : ''}`)) return;

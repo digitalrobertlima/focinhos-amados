@@ -15,7 +15,7 @@ O lançamento no Bem Prático é manual de propósito: é ali que a loja confere
 
 **Vagas:** até 3 cães por horário, ou 2 quando há tosa, no máximo 1 tosa. Pedido sem confirmação não segura vaga. Um horário proposto pela dona segura.
 
-**Entrada:** o cliente lê, antes do botão, que o valor é só a entrada, descontada do valor final, que é fechado no fim do serviço. O Pix cai direto na conta da loja. **A dona confere no aplicativo do banco** e toca em "O Pix caiu". Comprovante enviado pelo cliente não vale como prova.
+**Entrada:** o cliente lê, antes do botão, que o valor é só a entrada, descontada do valor final, que é fechado no fim do serviço. O Pix cai direto na conta da loja. **A dona confere no aplicativo do banco** e marca **Sinal: Pagou**, com o valor. O botão existe em todo agendamento e vale também para dinheiro ou Mercado Pago. Comprovante enviado pelo cliente não vale como prova.
 
 ## As 12 palavras
 
