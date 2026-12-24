@@ -219,6 +219,7 @@ p{ margin: 0; }
 .opcao .fig{ width: 84px; height: 84px; filter: drop-shadow(0 10px 8px rgba(1, 61, 20, .16)); transition: transform var(--medio) var(--curva); }
 .opcao .fig svg{ width: 100%; height: 100%; }
 .opcao small{ font-weight: 600; color: var(--suave); font-size: .82rem; }
+.opcoes.duas .opcao small{ display: block; margin-top: 2px; }
 .opcao[aria-pressed="true"], .opcao[aria-checked="true"]{ border-color: var(--verde); background: var(--menta); }
 .opcao[aria-pressed="true"] .fig, .opcao[aria-checked="true"] .fig{ transform: translateY(-4px) rotateY(14deg) scale(1.06); }
 .opcao[aria-pressed="true"]::after, .opcao[aria-checked="true"]::after{
