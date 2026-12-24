@@ -1,4 +1,4 @@
-# Pedidos na agenda e entrada por Pix (desligado)
+# Agenda da loja e entrada por Pix (desligado)
 
 Proposta de transição: tudo pronto, com o interruptor desligado. Enquanto `payments.sinalOnline.ativo` for `false` no `config.json`, o agendamento funciona como antes e não faz nenhum pedido a mais.
 
@@ -7,10 +7,10 @@ Proposta de transição: tudo pronto, com o interruptor desligado. Enquanto `pay
 1. O cliente responde às perguntas de sempre e confere tudo.
 2. Aparece a pergunta: **"Quer prioridade nesse horário?"** Nos dois casos, a ficha completa cai sozinha na agenda da loja, sem depender do WhatsApp.
    - **Pagar entrada no Pix:** paga o sinal, a tela confirma o pagamento sozinha e o cliente ganha prioridade no horário.
-   - **Pedir sem entrada:** o pedido chega marcado como `A CONFIRMAR` e só ocupa a vaga quando a dona confirma. Quem paga tem prioridade.
+   - **Pedir sem entrada:** o pedido chega marcado como `A CONFIRMAR` e só ocupa a vaga quando a dona passa para o Bem Prático. Quem paga tem prioridade.
 3. O WhatsApp vira opcional, para mandar o vídeo e tirar dúvidas. A tela mostra também o telefone fixo.
 
-Se o serviço ou o Google estiverem fora do ar, o site volta sozinho ao caminho de hoje, pelo WhatsApp.
+Se o serviço estiver fora do ar, o site volta sozinho ao caminho de hoje, pelo WhatsApp.
 
 **Dá para ligar em duas etapas.** Com valor 0, só os pedidos na agenda funcionam, sem Pix. Depois é só ligar de novo com o valor da entrada.
 
@@ -26,63 +26,57 @@ Se o serviço ou o Google estiverem fora do ar, o site volta sozinho ao caminho 
 | Um interruptor só, no `config.json` | O serviço lê o mesmo arquivo: desligou no site, desligou a cobrança |
 | Vaga ocupada no momento em que o Pix é gerado, por 40 minutos | Duas pessoas não pagam pela mesma vaga |
 | Três formas de confirmar: tela, aviso e conferência a cada 5 minutos | O cliente pode fechar a tela depois de pagar |
-| O Google é o espelho do Bem Prático e a caixa de entrada dos pedidos | O Bem Prático ainda não tem API, e o lançamento manual nele serve para conferir os detalhes do pet |
-| Nome e telefone saem do serviço assim que vão para a agenda | Menos dado de cliente guardado; o resto (dia, horário, valor e código) é apagado após 180 dias |
+| A agenda é nossa; o Google só recebe uma cópia | Se o Google cair, nada para |
+| Fichas apagadas 180 dias depois da data | Guarda só o que a loja ainda usa |
 
 ## Resolver antes de ligar
 
-- [ ] **Dia a dia com a dona.** Combinar quem passa os pedidos do site para o Bem Prático, e quem copia para o Google, na hora, o que é marcado no Bem Prático.
+- [ ] **Dia a dia com a dona.** Tudo o que for marcado por telefone ou WhatsApp precisa entrar **primeiro no aplicativo**, em "Marcar um horário". O que entrar direto no Bem Prático continua aparecendo livre no site.
 - [ ] **Valor da entrada.** Deixado em R$ 35, o meio da faixa de R$ 30 a R$ 40 que o Robert imaginou. Falta comparar com o preço do banho mais barato, para a entrada nunca passar do valor final.
-- [ ] **Aviso no celular.** Conferir se o celular da dona notifica quando um pedido novo entra na agenda. Se não notificar, ela precisa abrir a agenda algumas vezes por dia.
+- [ ] **Aviso de pedido novo.** O aplicativo mostra os pedidos quando é aberto, mas ainda não manda notificação.
+- [ ] **Texto de privacidade.** Antes de ligar, incluir em `sobre.html` que a ficha fica guardada no serviço da loja por até 180 dias.
 - [ ] **Telefone fixo.** A tela mostra o +55 31 3322-3070. Confirmar que o banho e tosa atende nele.
 - [ ] **Extras combinados antes.** O aviso promete que a loja fala com o cliente antes de fazer qualquer extra. Confirme com a dona que é assim no dia a dia.
 - [ ] **Regra de falta e desistência.** O texto atual só diz: "Se a gente não puder te atender, devolvemos a entrada". Defina o que acontece quando o cliente desiste ou falta.
 - [ ] **Conta que recebe.** De quem é a conta do Mercado Pago.
 
-## Bem Prático e Google: quem faz o quê
+## O fluxo
 
-O **Bem Prático continua sendo a agenda oficial**. O lançamento nele é manual de propósito: é ali que a loja confere os detalhes do pet, como a foto (sem foto = primeira vez). Ele ainda não tem API de agendamento; segundo o Robert, uma versão futura terá.
+**Site → nossa agenda (aplicativo da dona) → Bem Prático.**
 
-A agenda do Google faz dois papéis, no celular da dona:
+1. O cliente marca pelo site. O pedido entra na nossa agenda.
+2. De manhã, a dona abre o aplicativo e vê "Falta passar para o Bem Prático".
+3. Ela toca em **Copiar ficha**, marca no Bem Prático e toca em **Já passei**. Isso também confirma o horário e tira a vaga do site.
 
-- **Espelho:** o que é marcado no Bem Prático é copiado para o Google. É só ali que o site consulta o que está ocupado. Horário cheio no Google some do site, e ninguém consegue pagar por ele.
-- **Caixa de entrada:** os pedidos feitos no site chegam ali com a ficha completa, para serem passados ao Bem Prático. Cada evento traz a lista do que conferir.
+O lançamento no Bem Prático é manual de propósito: é ali que a loja confere os detalhes, como a foto do pet (sem foto = primeira vez). Ele ainda não tem API de agendamento; segundo o Robert, uma versão futura terá. Quando existir, o passo 3 pode virar automático.
 
-**O ponto fraco é a cópia manual.** Se alguém marcar no Bem Prático e esquecer de copiar, o site continua oferecendo aquele horário. Por isso a tela promete **prioridade** e avisa: "Se o horário já estiver ocupado, a gente combina outro ou devolve a entrada". Com o espelho em dia por algumas semanas, dá para trocar o texto para "horário reservado".
+A tela do cliente promete **prioridade**, e não horário garantido, porque alguém ainda pode marcar direto no Bem Prático. Com todos usando o aplicativo primeiro, dá para trocar o texto para "horário reservado".
 
-**Se o Google falhar:** hoje o serviço não cobra, e o pedido segue pelo WhatsApp. Guardar uma cópia da agenda em outro lugar está em estudo.
+## O aplicativo da dona
 
-Quando a API do Bem Prático existir, dá para o site consultar as vagas de verdade e então prometer a reserva.
+Endereço: `focinhosamados.com.br/agenda.html`. Fica na tela inicial do celular como um aplicativo.
 
-## A agenda no celular da dona
+- **Falta passar para o Bem Prático:** o que é novo, com **Copiar ficha** e **Já passei**.
+- **Por dia:** todos os agendamentos. Em **Mais**: a ficha, ligar, WhatsApp e cancelar.
+- **Marcar um horário:** para quem liga ou chama no WhatsApp. Some do site na hora.
+- **Fechar um horário ou o dia:** ninguém marca naquele período.
 
-Ela usa o aplicativo Google Agenda, normalmente. Para ver os pedidos, não precisa saber mais nada. Se quiser controlar o que o site oferece:
+Para entrar, usa-se o **código da loja**, que fica guardado só naquele celular. Quem tem o código vê os dados dos clientes. Se o celular for perdido, troque a `LOJA_CHAVE`: o código antigo para de funcionar.
 
-| Ela escreve no título | O site entende |
+## Se alguma coisa cair
+
+| Caiu | O que acontece |
 |---|---|
-| `Rex banho` | 1 vaga ocupada no horário em que o evento começa |
-| `Mel tosa` | 1 vaga e a tosa daquele horário |
-| `2 cães da Ana` | 2 vagas |
-| `Fechado`, `Folga` ou `Bloqueado` | Ninguém marca nesse período (vale para o dia inteiro também) |
-| `A CONFIRMAR • Thor • Banho` (pedido sem entrada) | Ainda não ocupa. Depois de passar para o Bem Prático, ela escreve `OK` no começo do título |
-| `Cancelado Rex` ou apagar o evento | A vaga volta |
-| `Bob unha` | Não ocupa vaga de banho |
+| WhatsApp | Nada para. Os pedidos continuam entrando na agenda |
+| Google | Nada para. A cópia é atualizada quando ele volta |
+| Mercado Pago | O cliente pode pedir sem entrada |
+| Nosso serviço (Cloudflare) | O site volta ao caminho de hoje, pelo WhatsApp. O aplicativo abre com a última cópia guardada no celular |
 
-Quando alguém paga a entrada, aparece sozinho: `Thor • Banho • entrada paga R$ 35,00`, com o nome e o WhatsApp do tutor. Se a entrada for devolvida, o título muda para `CANCELADO` e a vaga volta.
-
-**O que ainda depende de alguém:** confirmar ao cliente que pediu sem entrada, por telefone ou mensagem, e receber o vídeo, que continua pelo WhatsApp. Um próximo passo possível é o cliente ver a confirmação no próprio site.
+**Próxima camada, em estudo:** mandar uma cópia criptografada da agenda para vários servidores independentes (rede Nostr), para não depender só da Cloudflare.
 
 ## Como ligar
 
-Precisa de uma conta gratuita na Cloudflare e de uma no Mercado Pago. A parte da agenda tem de ser feita num computador: o Google não deixa compartilhar agenda pelo aplicativo.
-
-**0. Conecte a agenda do Google**
-
-1. Com a conta Google da dona, abra [calendar.google.com](https://calendar.google.com) no computador. Ao lado de **Outras agendas**, toque em **+** e em **Criar nova agenda**. Nome: `Banho e tosa`.
-2. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto, procure **Google Calendar API** e toque em **Ativar**.
-3. Em **IAM e administrador → Contas de serviço**, crie uma conta chamada `site-agenda`. Abra-a e vá em **Chaves → Adicionar chave → JSON**. Um arquivo será baixado: ele é uma senha, não mande para ninguém nem para o GitHub.
-4. Volte à agenda `Banho e tosa` → **Configurações e compartilhamento** → **Compartilhar com pessoas específicas**. Cole o e-mail da conta de serviço e escolha **Fazer alterações nos eventos**.
-5. Na mesma página, em **Integrar agenda**, copie o **ID da agenda**.
+Precisa de uma conta gratuita na Cloudflare. O Mercado Pago só é necessário para a entrada por Pix, e o Google só para a cópia.
 
 **1. Crie o banco e as tabelas**
 
@@ -101,13 +95,13 @@ npx wrangler d1 execute focinhos-pix --remote --file=schema.sql
 **2. Guarde os segredos e publique**
 
 ```bash
+openssl rand -hex 24
+npx wrangler secret put LOJA_CHAVE
 npx wrangler secret put MP_ACCESS_TOKEN
-npx wrangler secret put GOOGLE_AGENDA_ID
-npx wrangler secret put GOOGLE_CREDENCIAL < CAMINHO-DO-ARQUIVO.json
 npx wrangler deploy
 ```
 
-O último comando mostra o endereço do serviço, parecido com `https://focinhos-pix.SUA-CONTA.workers.dev`.
+O primeiro comando mostra o código da loja: cole-o quando o segundo pedir, e guarde-o. O último comando mostra o endereço do serviço, parecido com `https://focinhos-pix.SUA-CONTA.workers.dev`.
 
 **3. Cadastre o aviso no Mercado Pago**
 
@@ -126,7 +120,25 @@ node tools/sinal.js ligar https://ENDEREÇO-DO-SERVIÇO
 
 Suba a versão do site (`npm run set:version`), rode `npm run build:dist` e publique.
 
-**5. Teste com um Pix real** antes de avisar os clientes: pague, feche a tela, confira se confirmou e se apareceu na agenda e devolva pelo Mercado Pago.
+**5. Entre no celular da dona**
+
+Abra `https://focinhosamados.com.br/agenda.html`, cole o código da loja e adicione a página à tela inicial.
+
+**6. Cópia no Google (opcional)**
+
+Precisa de um computador, porque o aplicativo do Google Agenda não deixa compartilhar.
+
+1. Em [calendar.google.com](https://calendar.google.com), crie a agenda `Banho e tosa`.
+2. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto, ative a **Google Calendar API** e crie uma **conta de serviço** com chave **JSON**. O arquivo é uma senha: não mande para ninguém nem para o GitHub.
+3. Nas configurações da agenda, compartilhe com o e-mail da conta de serviço, com **Fazer alterações nos eventos**, e copie o **ID da agenda**.
+4. Guarde os dois:
+
+```bash
+npx wrangler secret put GOOGLE_AGENDA_ID
+npx wrangler secret put GOOGLE_CREDENCIAL < CAMINHO-DO-ARQUIVO.json
+```
+
+**7. Teste com um Pix real** antes de avisar os clientes: pague, feche a tela, confira se confirmou e se apareceu na agenda e devolva pelo Mercado Pago.
 
 ## Como desligar
 

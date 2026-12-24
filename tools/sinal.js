@@ -24,8 +24,12 @@ const bloco = cfg.match(/"sinalOnline": \{[^}]*\}/)[0];
 let novo = bloco.replace(/"ativo": \w+/, `"ativo": ${acao === 'ligar'}`);
 if (acao === 'ligar') novo = novo.replace(/"servidor": "[^"]*"/, `"servidor": "${origem}"`).replace(/"valor": [\d.]+/, `"valor": ${valor}`);
 cfg = cfg.replace(bloco, novo); JSON.parse(cfg);
-let html = fs.readFileSync(arq('agendar.html'), 'utf8');
-if (antigo.servidor) html = html.replace(` ${antigo.servidor}`, '');
-if (origem) html = html.replace("connect-src 'self'", `connect-src 'self' ${origem}`);
-fs.writeFileSync(arq('config.json'), cfg); fs.writeFileSync(arq('agendar.html'), html);
+fs.writeFileSync(arq('config.json'), cfg);
+// O navegador só deixa a página falar com endereços liberados nela. A agenda da dona continua liberada mesmo com o site desligado.
+for (const pagina of acao === 'ligar' ? ['agendar.html', 'agenda.html'] : ['agendar.html']) {
+  let html = fs.readFileSync(arq(pagina), 'utf8');
+  if (antigo.servidor) html = html.replace(` ${antigo.servidor}`, '');
+  if (origem) html = html.replace("connect-src 'self'", `connect-src 'self' ${origem}`);
+  fs.writeFileSync(arq(pagina), html);
+}
 console.log(acao === 'ligar' ? `LIGADO em ${origem}: pedidos na agenda${valor ? ` e entrada de R$ ${valor.toFixed(2)} por Pix` : ', sem Pix'}` : 'DESLIGADO');

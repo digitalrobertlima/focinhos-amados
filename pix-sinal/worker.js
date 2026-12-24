@@ -1,26 +1,15 @@
-/* Sinal por Pix (Mercado Pago) — Cloudflare Worker.
-   - Liga e desliga pelo config.json do site: payments.sinalOnline.ativo. Desligado = não cria cobrança.
-   - Quem diz se foi pago é sempre a API do Mercado Pago; tela, aviso e conferência só disparam a consulta.
-   - A agenda do Google da loja manda nas vagas; aqui ficam só os Pix que ainda não viraram evento.
-   - Nome e telefone ficam aqui só até irem para a agenda. */
-import * as agenda from './agenda.js';
+/* Agenda da loja e entrada por Pix (Mercado Pago) — Cloudflare Worker.
+   - O que o CLIENTE pode fazer liga e desliga pelo config.json do site: payments.sinalOnline.ativo.
+   - A agenda (tabela itens) é nossa. A dona usa pelo aplicativo (agenda.html), com a chave LOJA_CHAVE.
+   - Quem diz se um Pix foi pago é sempre a API do Mercado Pago; tela, aviso e conferência só disparam a consulta.
+   - O Google Agenda é só uma cópia opcional: se cair, nada para. */
+import { copiar, NOMES } from './google.js';
 
 const MIN = 60e3;
 const PIX_VALE = 35 * MIN;     // o mínimo do Mercado Pago é 30 minutos
 const SEGURA = PIX_VALE + 5 * MIN; // folga para a confirmação chegar antes de soltar a vaga
 const ANTECEDENCIA = 60 * MIN;
 const MAX_POR_HORA = 40;       // freio contra abuso
-// Ocupa vaga aqui: Pix esperando pagamento, ou pago que ainda não aparece na agenda (o 2º ? recebe os ids já vistos nela).
-const RECENTE = 2 * MIN;
-const ATIVO = `((s.situacao='aguardando' AND s.expira_em>?) OR (s.situacao='pago' AND s.id NOT IN (SELECT value FROM json_each(?)) AND (s.agendado_em IS NULL OR s.agendado_em>?)))`;
-const ativo = (agora, vistos) => [agora, JSON.stringify([...vistos]), agora - RECENTE];
-async function lerAgenda(env, de, ate, ag) {
-  if (!agenda.conectada(env)) throw new Erro(503, 'A agenda da loja não está conectada.');
-  try { return await agenda.ler(env, de, ate, ag.arrivalTimes || []); }
-  catch (e) { console.error(e.message); throw new Erro(503, 'Não consegui ver a agenda agora.'); }
-}
-const vagasDe = async (env, id) => (await env.DB.prepare('SELECT * FROM vagas WHERE sinal_id=? ORDER BY rowid').bind(id).all()).results;
-
 class Erro extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 async function regras(env) {
@@ -94,18 +83,16 @@ async function criar(env, p, urlBase) {
   const codigo = sortearCodigo();
   const hora = p.vagas.map((v) => v.hora).sort()[0];
   const maxPets = r.ag.petsAtSameTime || 2; const maxTosas = r.ag.tosasAtSameTime || 1;
-  const { uso, vistos } = await lerAgenda(env, p.dia, p.dia, r.ag);
-  const livre = (h) => { const o = uso[p.dia]?.[h] || { caes: 0, tosas: 0 }; return { caes: maxPets - o.caes, tosas: maxTosas - o.tosas }; };
   const ficha = fazerFicha(p);
   // Uma transação só: a vaga é contada e ocupada no mesmo passo, então duas pessoas não levam a mesma.
   await env.DB.batch([
     env.DB.prepare('INSERT INTO sinais (id,codigo,dia,hora,centavos,expira_em,criado_em,ficha) VALUES (?,?,?,?,?,?,?,?)')
       .bind(p.id, codigo, p.dia, hora, centavos, agora + SEGURA, agora, ficha),
     ...p.vagas.map((v) => env.DB.prepare(
-      `INSERT INTO vagas (sinal_id,dia,hora,tosa) SELECT ?,?,?,?
-       WHERE (SELECT COUNT(*) FROM vagas v JOIN sinais s ON s.id=v.sinal_id WHERE v.dia=? AND v.hora=? AND ${ATIVO}) < ?
-         AND (SELECT COALESCE(SUM(v.tosa),0) FROM vagas v JOIN sinais s ON s.id=v.sinal_id WHERE v.dia=? AND v.hora=? AND ${ATIVO}) + ? <= ?`)
-      .bind(p.id, p.dia, v.hora, v.tosa ? 1 : 0, p.dia, v.hora, ...ativo(agora, vistos), livre(v.hora).caes, p.dia, v.hora, ...ativo(agora, vistos), v.tosa ? 1 : 0, Math.max(livre(v.hora).tosas, 0))),
+      `INSERT INTO vagas (sinal_id,dia,hora,tosa) SELECT ?1,?2,?3,?4
+       WHERE (SELECT COALESCE(SUM(caes),0) FROM ocupacao WHERE dia=?2 AND hora IN (?3,'') AND ate>?5) < ?6
+         AND (?4=0 OR (SELECT COALESCE(SUM(tosas),0) FROM ocupacao WHERE dia=?2 AND hora IN (?3,'') AND ate>?5) < ?7)`)
+      .bind(p.id, p.dia, v.hora, v.tosa ? 1 : 0, agora, maxPets, maxTosas)),
   ]);
   const ocupou = await env.DB.prepare('SELECT COUNT(*) n FROM vagas WHERE sinal_id=?').bind(p.id).first();
   if (ocupou.n !== p.vagas.length) { await soltar(env, p.id); throw new Erro(409, 'Esse horário acabou de ser reservado. Escolha outro.'); }
@@ -144,17 +131,21 @@ async function sincronizar(env, s) {
   } else if (['cancelled', 'rejected'].includes(corpo.status) && s.situacao === 'aguardando') nova = 'expirado';
   else if (corpo.status === 'refunded') nova = 'devolvido';
   else if (corpo.status === 'charged_back') nova = 'contestado';
-  // Se a agenda falhar aqui, a situação não muda e a próxima conferência tenta de novo.
-  if (nova === 'devolvido' && s.situacao === 'pago' && s.agendado_em) await agenda.cancelar(env, s, await vagasDe(env, s.id));
-  await env.DB.prepare(`UPDATE sinais SET situacao=?, conferido_em=?${['aguardando', 'pago'].includes(nova) ? '' : ', ficha=NULL'} WHERE id=? AND situacao=?`).bind(nova, Date.now(), s.id, s.situacao).run();
-  const atual = await buscar(env, s.id);
-  if (atual.situacao === 'pago' && !atual.agendado_em) {
-    try {
-      await agenda.marcar(env, atual, await vagasDe(env, s.id));
-      await env.DB.prepare('UPDATE sinais SET agendado_em=?, ficha=NULL WHERE id=?').bind(Date.now(), s.id).run();
-    } catch (e) { console.error('Agenda', s.codigo, e.message); } // o cliente já pagou: a conferência marca depois
+  const lote = [env.DB.prepare(`UPDATE sinais SET situacao=?, conferido_em=?${['aguardando', 'pago'].includes(nova) ? '' : ', ficha=NULL'} WHERE id=? AND situacao=?`).bind(nova, Date.now(), s.id, s.situacao)];
+  if (nova === 'pago' && s.situacao !== 'pago') {
+    // No mesmo passo em que o Pix vira "pago", a vaga segurada vira item da agenda.
+    const f = JSON.parse(s.ficha || '{}');
+    const { results } = await env.DB.prepare('SELECT * FROM vagas WHERE sinal_id=? ORDER BY rowid').bind(s.id).all();
+    // A entrada é uma só: fica no primeiro pet, para não ser descontada duas vezes.
+    lote.push(...results.map((v, i) => env.DB.prepare(
+      `INSERT OR IGNORE INTO itens (id,dia,hora,tipo,estado,pet,tutor,tel,texto,entrada,codigo,sinal_id,criado_em)
+       SELECT ?,?,?,?,'confirmado',?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM sinais WHERE id=? AND situacao='pago')`)
+      .bind(`${s.id}-${i}`, v.dia, v.hora, v.tosa ? 'tosa' : 'banho', f.pets?.[i] || '', f.tutor || '', f.tel || '', f.texto || '', i ? 0 : s.centavos, s.codigo, s.id, Date.now(), s.id)),
+    env.DB.prepare("UPDATE sinais SET ficha=NULL WHERE id=? AND situacao='pago'").bind(s.id));
   }
-  return atual;
+  if (nova === 'devolvido') lote.push(env.DB.prepare("UPDATE itens SET estado='cancelado', google=0 WHERE sinal_id=? AND estado<>'cancelado'").bind(s.id));
+  await env.DB.batch(lote);
+  return buscar(env, s.id);
 }
 
 export async function assinaturaValida(cabecalhos, dataId, segredo) {
@@ -167,35 +158,79 @@ export async function assinaturaValida(cabecalhos, dataId, segredo) {
   return crypto.subtle.verify('HMAC', chave, Uint8Array.from(partes.v1.match(/../g), (h) => parseInt(h, 16)), cod.encode(texto));
 }
 
-/* Pedido sem entrada: vai direto para a agenda, sem depender do WhatsApp. */
+/* Pedido sem entrada: entra na agenda como "a confirmar", sem depender do WhatsApp. Só segura vaga depois de confirmado. */
 async function pedir(env, p) {
   const agora = Date.now();
   const r = await regras(env);
   validar(p, r, agora);
-  if (await env.DB.prepare('SELECT id FROM pedidos WHERE id=?').bind(p.id).first()) return { ok: true };
-  const { n } = await env.DB.prepare('SELECT COUNT(*) n FROM pedidos WHERE criado_em>?').bind(agora - 60 * MIN).first();
+  if (await env.DB.prepare('SELECT id FROM itens WHERE id=?').bind(`${p.id}-0`).first()) return { ok: true };
+  const { n } = await env.DB.prepare("SELECT COUNT(*) n FROM itens WHERE estado='pedido' AND criado_em>?").bind(agora - 60 * MIN).first();
   if (n >= MAX_POR_HORA) throw new Erro(429, 'Muitos pedidos agora. Combine com a loja.');
-  const o = (await vagasOcupadas(env))[p.dia] || {}; const pede = {};
-  for (const v of p.vagas) if (!v.unha) { const q = pede[v.hora] ||= { caes: 0, tosas: 0 }; q.caes++; if (v.tosa) q.tosas++; }
+  const o = await ocupadas(env, p.dia); const pede = {};
+  for (const v of p.vagas) { const q = pede[v.hora] ||= { caes: 0, tosas: 0 }; if (!v.unha) q.caes++; if (v.tosa) q.tosas++; }
   for (const [h, q] of Object.entries(pede)) {
-    if ((o[h]?.caes || 0) + q.caes > (r.ag.petsAtSameTime || 2) || (q.tosas && (o[h]?.tosas || 0) + q.tosas > (r.ag.tosasAtSameTime || 1))) throw new Erro(409, 'Esse horário acabou de ser reservado. Escolha outro.');
+    const ja = o[p.dia]?.[h] || { caes: 0, tosas: 0 }; const dia = o[p.dia]?.[''] || { caes: 0 };
+    if (ja.caes >= 99 || dia.caes >= 99 || (q.caes && ja.caes + q.caes > (r.ag.petsAtSameTime || 2)) || (q.tosas && ja.tosas + q.tosas > (r.ag.tosasAtSameTime || 1))) throw new Erro(409, 'Esse horário acabou de ser reservado. Escolha outro.');
   }
-  try { await agenda.marcar(env, { id: p.id, ficha: fazerFicha(p) }, p.vagas.map((v) => ({ ...v, dia: p.dia }))); }
-  catch (e) { console.error(e.message); throw new Erro(503, 'Não consegui gravar na agenda agora.'); }
-  await env.DB.prepare('INSERT OR IGNORE INTO pedidos (id,criado_em) VALUES (?,?)').bind(p.id, agora).run();
+  const f = JSON.parse(fazerFicha(p));
+  await env.DB.batch(p.vagas.map((v, i) => env.DB.prepare(
+    "INSERT OR IGNORE INTO itens (id,dia,hora,tipo,estado,pet,tutor,tel,texto,criado_em) VALUES (?,?,?,?,'pedido',?,?,?,?,?)")
+    .bind(`${p.id}-${i}`, p.dia, v.hora, v.unha ? 'unha' : v.tosa ? 'tosa' : 'banho', f.pets[i], f.tutor, f.tel, f.texto, agora)));
   return { ok: true };
 }
 
-async function vagasOcupadas(env) {
-  const agora = Date.now();
+async function ocupadas(env, de, ate = de) {
+  const { results } = await env.DB.prepare('SELECT dia, hora, SUM(caes) caes, SUM(tosas) tosas FROM ocupacao WHERE dia BETWEEN ? AND ? AND ate>? GROUP BY dia, hora').bind(de, ate, Date.now()).all();
+  const uso = {};
+  for (const v of results) (uso[v.dia] ||= {})[v.hora] = { caes: v.caes, tosas: v.tosas };
+  return uso;
+}
+/* O que o site público vê: só quantidades, nunca nomes. */
+async function vagasPublicas(env) {
   const { ag, sinal } = await regras(env);
   if (sinal.ativo !== true) return {};
-  const { uso: busy, vistos } = await lerAgenda(env, hojeBH(agora), hojeBH(agora + (ag.maxDaysAhead || 90) * 24 * 60 * MIN), ag);
-  const { results } = await env.DB.prepare(
-    `SELECT v.dia, v.hora, COUNT(*) caes, SUM(v.tosa) tosas FROM vagas v JOIN sinais s ON s.id=v.sinal_id
-     WHERE v.dia>=? AND ${ATIVO} GROUP BY v.dia, v.hora`).bind(hojeBH(agora), ...ativo(agora, vistos)).all();
-  for (const v of results) { const o = (busy[v.dia] ||= {})[v.hora] ||= { caes: 0, tosas: 0 }; o.caes += v.caes; o.tosas += v.tosas; }
-  return busy;
+  const agora = Date.now();
+  const uso = await ocupadas(env, hojeBH(agora), hojeBH(agora + (ag.maxDaysAhead || 90) * 24 * 60 * MIN));
+  for (const dia of Object.values(uso)) if (dia['']) { delete dia['']; for (const h of ag.arrivalTimes || []) dia[h] = { caes: 99, tosas: 0 }; }
+  return uso;
+}
+
+/* ---------- Aplicativo da dona ---------- */
+async function autorizar(req, env) {
+  const chave = env.LOJA_CHAVE || '';
+  if (chave.length < 32) throw new Erro(503, 'A chave da loja não foi configurada.');
+  const dada = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  const resumo = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+  const [a, b] = await Promise.all([resumo(chave), resumo(dada)]);
+  if (a.reduce((d, x, i) => d | (x ^ b[i]), 0)) throw new Erro(401, 'Código da loja incorreto.');
+}
+const DIA = /^\d{4}-\d{2}-\d{2}$/; const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+async function daLoja(env, rota, p) {
+  const agora = Date.now();
+  if (rota === 'GET /loja/agenda') {
+    const { results } = await env.DB.prepare(
+      'SELECT id,dia,hora,tipo,estado,pet,tutor,tel,texto,entrada,codigo,no_bp,criado_em FROM itens WHERE dia>=? ORDER BY dia, hora, criado_em LIMIT 1000').bind(hojeBH(agora - 24 * 60 * MIN)).all();
+    return { itens: results, agora };
+  }
+  if (rota === 'POST /loja/marcar') {
+    const fechado = p.tipo === 'fechado';
+    if (!/^[0-9a-f-]{36}$/.test(p.id || '') || !DIA.test(p.dia || '') || !(HORA.test(p.hora || '') || (fechado && p.hora === '')) || !(fechado || Object.hasOwn(NOMES, p.tipo))) throw new Erro(400, 'Confira o dia, a hora e o serviço.');
+    if (!fechado && !txt(p.pet, 40)) throw new Erro(400, 'Escreva o nome do pet.');
+    await env.DB.prepare("INSERT OR IGNORE INTO itens (id,dia,hora,tipo,estado,pet,tutor,tel,texto,no_bp,criado_em) VALUES (?,?,?,?,'confirmado',?,?,?,?,?,?)")
+      .bind(p.id, p.dia, p.hora, p.tipo, txt(p.pet, 40), txt(p.tutor, 60), txt(p.tel, 20), txt(p.texto, 1000), fechado ? 1 : 0, agora).run();
+    return { ok: true };
+  }
+  if (rota === 'POST /loja/mudar') {
+    const troca = new Map([
+      ['bp', "no_bp=1, estado='confirmado', google=0"], // se está no Bem Prático, está marcado
+      ['desfazerBp', 'no_bp=0'], ['cancelar', "estado='cancelado', google=0"],
+    ]).get(p.acao);
+    if (!troca) throw new Erro(400, 'Ação inválida.');
+    const r = await env.DB.prepare(`UPDATE itens SET ${troca} WHERE id=? AND estado<>'cancelado' RETURNING id`).bind(String(p.id || '')).first();
+    if (!r) throw new Erro(404, 'Esse horário foi cancelado ou não existe mais.');
+    return { ok: true };
+  }
+  throw new Erro(404, 'Não encontrado.');
 }
 
 async function conferencia(env) {
@@ -214,8 +249,9 @@ async function conferencia(env) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM vagas WHERE sinal_id IN (SELECT id FROM sinais WHERE criado_em<? OR (mp_id IS NULL AND expira_em<?))').bind(velho, agora),
     env.DB.prepare('DELETE FROM sinais WHERE criado_em<? OR (mp_id IS NULL AND expira_em<?)').bind(velho, agora),
-    env.DB.prepare('DELETE FROM pedidos WHERE criado_em<?').bind(agora - 24 * 60 * MIN),
+    env.DB.prepare('DELETE FROM itens WHERE dia<?').bind(hojeBH(velho)),
   ]);
+  await copiar(env).catch((e) => console.error(e.message));
 }
 
 async function atender(req, env) {
@@ -227,7 +263,11 @@ async function atender(req, env) {
     await sincronizar(env, await env.DB.prepare('SELECT * FROM sinais WHERE mp_id=?').bind(id).first());
     return { ok: true };
   }
-  if (rota === 'GET /vagas') return { busy: await vagasOcupadas(env) };
+  if (url.pathname.startsWith('/loja/')) {
+    await autorizar(req, env);
+    return daLoja(env, rota, req.method === 'POST' ? (await req.json().catch(() => null)) || {} : {});
+  }
+  if (rota === 'GET /vagas') return { busy: await vagasPublicas(env) };
   if (rota === 'POST /sinal' || rota === 'POST /pedido') {
     if (req.headers.get('Origin') !== env.ORIGEM) throw new Erro(403, 'Origem não permitida.');
     const p = (await req.json().catch(() => null)) || {};
@@ -244,13 +284,17 @@ async function atender(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const cabecalhos = {
-      'Access-Control-Allow-Origin': env.ORIGEM, 'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Origin': env.ORIGEM, 'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       'Access-Control-Allow-Methods': 'GET, POST', 'Cache-Control': 'no-store', Vary: 'Origin',
     };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cabecalhos });
-    try { return Response.json(await atender(req, env), { headers: cabecalhos }); }
+    try {
+      const resposta = Response.json(await atender(req, env), { headers: cabecalhos });
+      if (req.method === 'POST') ctx.waitUntil(copiar(env).catch((e) => console.error(e.message))); // cópia no Google sem fazer ninguém esperar
+      return resposta;
+    }
     catch (e) {
       if (!(e instanceof Erro)) console.error(e);
       return Response.json({ erro: e instanceof Erro ? e.message : 'Algo deu errado.' }, { status: e.status || 500, headers: cabecalhos });

@@ -27,6 +27,7 @@ Lista viva: página nova entra aqui no mesmo PR.
 | 🖨️ Cartaz da pesquisa e do Google (imprimir) | https://focinhosamados.com.br/pesquisa-cartaz.html |
 | ⭐ Avaliar a loja no Google | https://g.page/r/CfNTGMbwWANuEBE/review |
 | 🔒 Painel (interno) | https://focinhosamados.com.br/painel.html |
+| 🔒 Agenda da loja (interna, desligada) | https://focinhosamados.com.br/agenda.html |
 | 🔒 Nossa conversa (interna, fora do Google) | https://focinhosamados.com.br/nossa-conversa.html |
 
 ## Visão Geral

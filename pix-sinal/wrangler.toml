@@ -8,7 +8,8 @@ ORIGEM = "https://focinhosamados.com.br"
 PAGADOR_EMAIL = ""
 
 # Segredos (nunca aqui): npx wrangler secret put NOME
-# MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, GOOGLE_AGENDA_ID e GOOGLE_CREDENCIAL
+# LOJA_CHAVE (o código do aplicativo da dona), MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET
+# Opcionais, para a cópia no Google: GOOGLE_AGENDA_ID e GOOGLE_CREDENCIAL
 
 [[d1_databases]]
 binding = "DB"

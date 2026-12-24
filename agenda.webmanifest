@@ -1,0 +1,15 @@
+{
+  "name": "Agenda • Focinhos Amados",
+  "short_name": "Agenda",
+  "id": "./agenda.html",
+  "start_url": "./agenda.html",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "pt-BR",
+  "theme_color": "#f6fbf7",
+  "background_color": "#f6fbf7",
+  "icons": [
+    { "src": "assets/img/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

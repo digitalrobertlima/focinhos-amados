@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>Agenda da loja • Focinhos Amados</title>
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#f6fbf7">
+  <link rel="manifest" href="agenda.webmanifest">
+  <link rel="icon" href="assets/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/img/pwa-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Agenda">
+  <link rel="stylesheet" href="assets/css/app.css?v=0.4.11">
+  <link rel="stylesheet" href="assets/css/agenda.css?v=0.4.11">
+</head>
+<body data-page="agenda">
+  <header class="topo">
+    <span class="marca"><img src="assets/img/logo.png" alt="" width="36" height="36"><span><strong>Agenda da loja</strong><small id="quando">Abrindo…</small></span></span>
+    <button type="button" class="btn-texto" id="atualizar">Atualizar</button>
+  </header>
+  <main id="conteudo" class="app ag">
+    <p class="vazio" id="aviso" role="status" hidden></p>
+
+    <form class="cartao" id="entrar" hidden>
+      <h1>Primeira vez neste celular</h1>
+      <p class="muted">Cole o código da loja. Ele fica guardado só neste aparelho.</p>
+      <div class="campo"><label for="codigo">Código da loja</label><input id="codigo" class="entrada" type="password" autocomplete="off" required></div>
+      <button class="btn btn-principal btn-largo">Entrar</button>
+    </form>
+
+    <div id="tudo" hidden>
+      <section id="falta" hidden aria-labelledby="falta-t">
+        <h1 id="falta-t"></h1>
+        <p class="muted">Copie a ficha, fale com o tutor se for “A confirmar”, marque no Bem Prático e toque em “Já passei”.</p>
+        <div id="falta-lista"></div>
+      </section>
+      <section aria-labelledby="dia-t">
+        <h2 id="dia-t"></h2>
+        <div class="ag-dias" id="dias" role="group" aria-label="Escolha o dia"></div>
+        <div id="lista"></div>
+      </section>
+      <details class="cartao" id="d-marcar"><summary>Marcar um horário</summary>
+        <form id="marcar">
+          <div class="ag-2"><div class="campo"><label for="m-dia">Dia</label><input id="m-dia" class="entrada" type="date" required></div>
+          <div class="campo"><label for="m-hora">Hora</label><select id="m-hora" class="entrada" required></select></div></div>
+          <div class="campo"><label for="m-tipo">Serviço</label><select id="m-tipo" class="entrada"><option value="banho">Banho</option><option value="tosa">Banho e tosa</option><option value="unha">Unha</option></select></div>
+          <div class="campo"><label for="m-pet">Nome do pet</label><input id="m-pet" class="entrada" maxlength="40" required></div>
+          <div class="campo"><label for="m-tutor">Tutor</label><input id="m-tutor" class="entrada" maxlength="60"></div>
+          <div class="campo"><label for="m-tel">Telefone</label><input id="m-tel" class="entrada" type="tel" maxlength="20"></div>
+          <button class="btn btn-principal btn-largo">Marcar</button>
+        </form></details>
+      <details class="cartao"><summary>Fechar um horário ou o dia</summary>
+        <form id="fechar">
+          <div class="ag-2"><div class="campo"><label for="f-dia">Dia</label><input id="f-dia" class="entrada" type="date" required></div>
+          <div class="campo"><label for="f-hora">Hora</label><select id="f-hora" class="entrada"></select></div></div>
+          <button class="btn btn-claro btn-largo">Fechar</button>
+        </form></details>
+      <button type="button" class="btn-texto" id="sair">Sair deste celular</button>
+    </div>
+  </main>
+  <script src="assets/js/config.js?v=0.4.11" defer></script>
+  <script src="assets/js/core.js?v=0.4.11" defer></script>
+  <script src="assets/js/agenda-loja.js?v=0.4.11" defer></script>
+</body>
+</html>
