@@ -80,7 +80,7 @@
     "sinalOnline": {
       "ativo": false,
       "servidor": "",
-      "valor": 0,
+      "valor": 35,
       "politica": "Se a gente não puder te atender, devolvemos a entrada."
     }
   },

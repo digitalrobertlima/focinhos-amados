@@ -1,4 +1,4 @@
-/* Sinal por Pix: conversa com o serviço (pasta pix-sinal) e desenha o QR no aparelho.
+/* Pedido direto na agenda e entrada por Pix: conversa com o serviço (pasta pix-sinal) e desenha o QR no aparelho.
    Só é carregado quando payments.sinalOnline.ativo = true no config.json. */
 import qrcode from './vendor/qrcode.mjs';
 
@@ -11,6 +11,7 @@ async function pedir(caminho, corpo) {
 }
 export const vagas = () => pedir('/vagas').then((d) => d.busy);
 export const criar = (dados) => pedir('/sinal', dados);
+export const pedirHorario = (dados) => pedir('/pedido', dados);
 export const consultar = (id) => pedir(`/sinal/${id}`);
 export function novoId() {
   const b = crypto.getRandomValues(new Uint8Array(16)); // randomUUID falta em celulares antigos

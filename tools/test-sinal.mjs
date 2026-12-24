@@ -2,11 +2,12 @@
 /* Testes do sinal por Pix: serviço (pix-sinal/worker.js) e tela. Mercado Pago simulado.
    Uso: npm run test:sinal   (Node 22.13+; PUPPETEER_EXECUTABLE_PATH se o Chrome não estiver no padrão) */
 import { DatabaseSync } from 'node:sqlite';
-import { createHmac } from 'node:crypto';
+import { createHmac, generateKeyPairSync, createVerify } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path';
 import assert from 'node:assert/strict';
 import worker from '../pix-sinal/worker.js';
+import { ocupacao } from '../pix-sinal/agenda.js';
 
 const raiz = path.resolve(import.meta.dirname, '..');
 const PIX = 'https://pix.teste';
@@ -25,20 +26,36 @@ function d1() {
   });
   return { prepare, db, batch: async (l) => { db.exec('BEGIN'); try { l.forEach((s) => s._sync()); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } } };
 }
+const rsa = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+let google;
 let ORIGEM = 'https://site.teste'; let cfg; let mp; let env;
 const proximo = (dias) => { const d = new Date(Date.now() + dias * 864e5); while (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 const DIA = proximo(9);
 function zerar() {
   cfg = JSON.parse(fs.readFileSync(path.join(raiz, 'config.json'), 'utf8'));
   cfg.booking.closedDates = []; cfg.booking.tosaVolta = '';
-  Object.assign(cfg.payments.sinalOnline, { ativo: true, servidor: PIX, valor: 20 });
+  Object.assign(cfg.payments.sinalOnline, { ativo: true, servidor: PIX, valor: 35 });
   mp = { pag: new Map(), chamadas: 0, fora: false };
-  env = { ORIGEM, DB: d1(), MP_ACCESS_TOKEN: 't', PAGADOR_EMAIL: 'p@t.com', MP_API: 'https://mp.teste' };
+  google = { eventos: new Map(), fora: false };
+  env = { GOOGLE_AGENDA_ID: 'loja@group.calendar.google.com', GOOGLE_CREDENCIAL: JSON.stringify({ client_email: 'robo@t.iam', private_key: rsa.privateKey }), ORIGEM, DB: d1(), MP_ACCESS_TOKEN: 't', PAGADOR_EMAIL: 'p@t.com', MP_API: 'https://mp.teste' };
 }
 const redeReal = globalThis.fetch;
 globalThis.fetch = async (u, o = {}) => {
   const url = String(u);
   if (url === `${ORIGEM}/config.json`) return Response.json(cfg);
+  if (url === 'https://oauth2.googleapis.com/token') {
+    const [c, p, a] = o.body.get('assertion').split('.');
+    assert.ok(createVerify('RSA-SHA256').update(`${c}.${p}`).verify(rsa.publicKey, a, 'base64url'), 'assinatura do Google');
+    return Response.json({ access_token: 'g', expires_in: 3600 });
+  }
+  if (url.startsWith('https://www.googleapis.com/calendar/')) {
+    if (google.fora) return Response.json({}, { status: 500 });
+    const corpo = o.body && JSON.parse(o.body); const id = url.split('/events')[1].slice(1);
+    if (o.method === 'POST') { if (google.eventos.has(corpo.id)) return Response.json({}, { status: 409 }); google.eventos.set(corpo.id, corpo); return Response.json(corpo); }
+    if (o.method === 'PATCH') { Object.assign(google.eventos.get(id), corpo); return Response.json({}); }
+    const local = (x) => (x.dateTime ? { dateTime: new Date(Date.parse(x.dateTime) - 3 * 3600e3).toISOString().slice(0, 19) + '-03:00' } : x);
+    return Response.json({ items: [...google.eventos.values()].map((e) => ({ ...e, start: local(e.start), end: local(e.end) })) });
+  }
   if (!url.startsWith('https://mp.teste')) return redeReal(u, o);
   mp.chamadas++;
   if (mp.fora) return Response.json({ message: 'fora' }, { status: 500 });
@@ -65,8 +82,8 @@ await caso('desligado: não cria cobrança nem fala com o Mercado Pago', async (
 await caso('cobra só o valor da loja e confirma pelo aviso', async () => {
   zerar();
   const s = await chamar('POST', '/sinal', { id: uid(), dia: DIA, vagas: [{ hora: '14:00' }], valor: 1 });
-  assert.equal(s.valor, 20); assert.equal(s.situacao, 'aguardando');
-  assert.equal(ultimo().transaction_amount, 20); assert.equal(ultimo().external_reference, s.codigo);
+  assert.equal(s.valor, 35); assert.equal(s.situacao, 'aguardando');
+  assert.equal(ultimo().transaction_amount, 35); assert.equal(ultimo().external_reference, s.codigo);
   await chamar('POST', '/aviso?data.id=900'); // aviso sem pagamento: não confirma
   assert.equal((await chamar('GET', `/sinal/${s.id}`)).situacao, 'aguardando');
   ultimo().status = 'approved';
@@ -92,7 +109,10 @@ await caso('vagas: 2 pets e 1 tosa por horário; vencido e devolvido soltam a va
   mp.pag.get('901').status = 'approved'; await chamar('GET', `/sinal/${b.id}`);
   env.DB.db.exec("UPDATE sinais SET expira_em=1 WHERE situacao='aguardando'");
   assert.deepEqual((await chamar('GET', '/vagas')).busy[DIA], { '14:00': { caes: 1, tosas: 0 } });
+  env.DB.db.exec('UPDATE sinais SET agendado_em=agendado_em-600000 WHERE agendado_em IS NOT NULL');
+  assert.deepEqual((await chamar('GET', '/vagas')).busy[DIA], { '14:00': { caes: 1, tosas: 0 } }); // agora só pela agenda
   mp.pag.get('901').status = 'refunded'; await worker.scheduled({}, env);
+  assert.match([...google.eventos.values()][0].summary, /^CANCELADO/);
   assert.deepEqual((await chamar('GET', '/vagas')).busy, {});
 });
 await caso('conferência acha Pix pago sem aviso; valor diferente não confirma', async () => {
@@ -101,6 +121,38 @@ await caso('conferência acha Pix pago sem aviso; valor diferente não confirma'
   mp.pag.get('901').transaction_amount = 1;
   await worker.scheduled({}, env);
   assert.deepEqual(env.DB.db.prepare('SELECT situacao FROM sinais ORDER BY mp_id').all().map((x) => x.situacao), ['pago', 'aguardando']);
+});
+const anotar = (id, summary, hora, fim) => google.eventos.set(id, { id, summary, start: { dateTime: `${DIA}T${hora}:00-03:00` }, end: { dateTime: `${DIA}T${fim}:00-03:00` } });
+await caso('agenda: o que a dona marca no celular tira a vaga do site', async () => {
+  zerar(); anotar('a', 'Rex banho', '14:00', '15:00'); anotar('b', 'Mel tosa', '14:10', '16:00');
+  assert.equal((await pedir()).status, 409); assert.equal(mp.chamadas, 0);
+  anotar('c', 'FECHADO médico', '16:00', '17:00');
+  for (const h of ['16:00', '16:30']) assert.equal((await pedir([{ hora: h }])).status, 409);
+  assert.equal((await pedir([{ hora: '17:00' }])).status, 200);
+  google.eventos.get('a').summary = 'Cancelado Rex'; // ela riscou: a vaga volta, mas a tosa da Mel continua
+  assert.equal((await pedir([{ hora: '14:00', tosa: true }])).status, 409); assert.equal((await pedir()).status, 200);
+});
+await caso('agenda: entrada paga vira evento com contato, uma vez só, e os dados saem do serviço', async () => {
+  zerar(); const id = uid();
+  await chamar('POST', '/sinal', { id, dia: DIA, vagas: [{ hora: '15:00', pet: 'Thor' }], tutor: 'Ana <b>', tel: '(31) 98888-7777' });
+  assert.equal(google.eventos.size, 0); google.fora = true; ultimo().status = 'approved';
+  assert.equal((await chamar('GET', `/sinal/${id}`)).situacao, 'pago'); // agenda fora do ar não atrapalha quem pagou
+  assert.equal(google.eventos.size, 0); google.fora = false;
+  await worker.scheduled({}, env); await worker.scheduled({}, env);
+  assert.equal(google.eventos.size, 1); const [e] = google.eventos.values();
+  assert.equal(e.summary, 'Thor • Banho • entrada paga R$ 35,00'); assert.match(e.description, /Ana\s+b[\s\S]*98888-7777[\s\S]*Descontar do valor final/);
+  assert.equal(Date.parse(e.start.dateTime), Date.parse(`${DIA}T15:00:00-03:00`)); assert.match(e.id, /^[a-v0-9]+$/);
+  assert.equal(env.DB.db.prepare('SELECT ficha FROM sinais').get().ficha, null);
+});
+await caso('agenda: sem conexão ou fora do ar, não cobra', async () => {
+  zerar(); google.fora = true; assert.equal((await pedir()).status, 503);
+  google.fora = false; delete env.GOOGLE_AGENDA_ID; assert.equal((await pedir()).status, 503); assert.equal(mp.chamadas, 0);
+});
+await caso('agenda: folga de dia inteiro fecha; aniversário e só unha não', async () => {
+  const hs = ['14:00', '14:30']; const dia = (summary, a, b) => ({ summary, start: { date: a }, end: { date: b } });
+  assert.deepEqual(Object.keys(ocupacao([dia('Folga', '2027-01-05', '2027-01-07'), dia('Aniversário', '2027-01-08', '2027-01-09')], hs).uso), ['2027-01-05', '2027-01-06']);
+  const ev = (summary) => ({ summary, start: { dateTime: '2027-01-05T14:00:00-03:00' }, end: { dateTime: '2027-01-05T15:00:00-03:00' } });
+  assert.deepEqual(ocupacao([ev('Bob unha')], hs).uso, {}); assert.equal(ocupacao([ev('2 cães da Ana')], hs).uso['2027-01-05']['14:00'].caes, 2);
 });
 await caso('pedidos inválidos, outra origem e Mercado Pago fora do ar', async () => {
   zerar(); const dom = new Date(`${DIA}T12:00:00Z`); while (dom.getUTCDay()) dom.setUTCDate(dom.getUTCDate() + 1);
@@ -169,7 +221,7 @@ await caso('tela desligada: revisão vai direto ao final, sem nenhum pedido a ma
   assert.deepEqual(p.pix, []); assert.ok(!pedidos.some((u) => /sinal\.js|qrcode/.test(u)));
   assert.ok(!/sinal|entrada/i.test(await zap(p))); assert.ok(!(await p.$('.pix'))); assert.deepEqual(p.erros, []);
 });
-execFileSync('node', [path.join(raiz, 'tools/sinal.js'), 'ligar', PIX, '20'], { env: { ...process.env, RAIZ: copia } });
+execFileSync('node', [path.join(raiz, 'tools/sinal.js'), 'ligar', PIX, '35'], { env: { ...process.env, RAIZ: copia } });
 await caso('tela ligada: paga, recarrega no meio, reserva e avisa no WhatsApp', async () => {
   zerar(); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('sinal');
   if (process.env.FOTOS) await p.screenshot({ fullPage: true, path: `${process.env.FOTOS}/1-escolha.png` });
@@ -179,20 +231,37 @@ await caso('tela ligada: paga, recarrega no meio, reserva e avisa no WhatsApp', 
   if (process.env.FOTOS) await p.screenshot({ fullPage: true, path: `${process.env.FOTOS}/2-pix.png` });
   await p.reload(); await p.espera('sinal'); await p.waitForSelector('.sinal-qr svg'); assert.equal(mp.pag.size, 1);
   ultimo().status = 'approved'; await p.espera('final');
-  const m = await zap(p); assert.match(m, /Entrada paga pelo site\*\nR\$\s20,00 • código FA-.+\n.*não é o valor total/);
+  const m = await zap(p); assert.match(m, /Entrada paga pelo site\*\nR\$\s35,00 • código FA-.+\n.*não é o valor total/);
   if (process.env.FOTOS) await p.screenshot({ fullPage: true, path: `${process.env.FOTOS}/3-final.png` });
   assert.deepEqual(p.erros, []);
 });
-await caso('tela ligada: só WhatsApp continua funcionando, sem criar Pix', async () => {
-  zerar(); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('sinal'); await p.toca('Só combinar'); await p.espera('final');
+await caso('tela ligada: pedido sem entrada cai na agenda sozinho, sem WhatsApp e sem Pix', async () => {
+  zerar(); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('sinal'); await p.toca('Pedir sem entrada'); await p.espera('final');
+  if (process.env.FOTOS) await p.screenshot({ fullPage: true, path: `${process.env.FOTOS}/4-pedido.png` });
   assert.equal(mp.pag.size, 0); assert.ok(!/Entrada paga/.test(await zap(p)));
+  const [e] = google.eventos.values(); assert.equal(google.eventos.size, 1);
+  assert.equal(e.summary, 'A CONFIRMAR • Thor • Banho'); assert.match(e.description, /Ana[\s\S]*98888-7777[\s\S]*Curto|curto/i);
+  assert.match(await p.$eval('.final', (x) => x.innerText), /Pedido recebido![\s\S]*já está com a loja[\s\S]*fora do ar, ligue/);
+  assert.ok(await p.evaluate(() => FA.agenda.proximo())); assert.deepEqual(p.erros, []);
+  assert.equal((await pedir([{ hora: '14:00' }, { hora: '14:00' }])).status, 200); // sem confirmar, não segura vaga
+});
+await caso('tela ligada sem Pix (valor 0): só o pedido na agenda', async () => {
+  zerar(); const arq = path.join(copia, 'config.json'); const antes = fs.readFileSync(arq);
+  execFileSync('node', [path.join(raiz, 'tools/sinal.js'), 'ligar', PIX, '0'], { env: { ...process.env, RAIZ: copia } }); cfg.payments.sinalOnline.valor = 0;
+  const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('sinal');
+  assert.ok(!(await p.$('#sinal-pix')) && !(await p.$('.entrada-aviso'))); await p.toca('Enviar pedido'); await p.espera('final');
+  assert.equal(google.eventos.size, 1); assert.equal((await pedir()).status, 503); fs.writeFileSync(arq, antes);
+});
+await caso('tela ligada: tudo fora do ar cai no caminho do WhatsApp de hoje', async () => {
+  zerar(); google.fora = true; const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('sinal'); await p.toca('Pedir sem entrada'); await p.espera('final');
+  assert.match(await p.$eval('.final', (x) => x.innerText), /Agora é só confirmar no WhatsApp![\s\S]*Enviar no WhatsApp/); assert.equal(await p.evaluate(() => FA.agenda.proximo()), null);
 });
 await caso('tela ligada: horário cheio some e Pix fora do ar não trava o cliente', async () => {
   zerar(); await pedir([{ hora: '14:00' }, { hora: '14:00' }]);
   const p = await abrir(); await ateRevisao(p, '15:00'); await p.espera('sinal');
   assert.ok(!(await p.evaluate((d) => window.__faAgendar.horariosDo(d), DIA)).includes('14:00'));
   mp.fora = true; await p.toca('Pagar entrada'); await p.waitForSelector('#sinal-area .vazio');
-  await p.toca('Só combinar'); await p.espera('final'); assert.deepEqual(p.erros, []);
+  await p.toca('Pedir sem entrada'); await p.espera('final'); assert.deepEqual(p.erros, []);
 });
 await nav.close(); site.close(); fs.rmSync(copia, { recursive: true });
 console.log(falhas ? `${falhas} falha(s)` : 'Tudo certo'); process.exit(falhas ? 1 : 0);

@@ -7,7 +7,8 @@ ORIGEM = "https://focinhosamados.com.br"
 # E-mail que o Mercado Pago exige como pagador (o cliente não digita e-mail). Não pode ser o da conta que recebe.
 PAGADOR_EMAIL = ""
 
-# Segredos (nunca aqui): npx wrangler secret put MP_ACCESS_TOKEN  e  MP_WEBHOOK_SECRET
+# Segredos (nunca aqui): npx wrangler secret put NOME
+# MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, GOOGLE_AGENDA_ID e GOOGLE_CREDENCIAL
 
 [[d1_databases]]
 binding = "DB"

@@ -1,6 +1,7 @@
 ## 0.4.11
 - Sinal por Pix automático (Mercado Pago), **desligado**: `config.json` → `payments.sinalOnline.ativo`. Desligado, nada muda no agendamento e o site não faz nenhum pedido a mais.
-- Ligado, depois da revisão o cliente escolhe entre garantir o horário com o Pix ou só combinar no WhatsApp. O sinal tem valor fixo. Na tela ele se chama "entrada", com aviso de que não é o preço do serviço e de que o valor final é fechado no fim.
+- Ligado, todo pedido cai na agenda da loja com a ficha completa, sem depender do WhatsApp. O cliente escolhe entre garantir o horário com o Pix ou pedir sem entrada (`A CONFIRMAR`). O sinal tem valor fixo. Na tela ele se chama "entrada", com aviso de que não é o preço do serviço e de que o valor final é fechado no fim.
+- As vagas vêm da agenda "Banho e tosa" do Google da loja, e cada entrada paga vira um evento nela. Sem a agenda conectada, o serviço não cobra. Serviço fora do ar = caminho do WhatsApp, como hoje.
 - Serviço do Pix na pasta `pix-sinal/` (Cloudflare Worker, fora do `dist/`). Guia em `docs/pix-sinal.md`.
 
 ## 0.4.10
