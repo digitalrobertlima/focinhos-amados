@@ -1,4 +1,5 @@
-## 0.4.13
+## 0.4.14
+- Aplicativo Android da agenda (teste): avisa pedido novo sem Google nem ntfy e se atualiza sozinho. Guia em `docs/aplicativo-android.md`.
 - Botão "Sinal: não pagou / pagou" em todo agendamento, com o valor.
 - Teste dos servidores corrigido: a mensagem de teste nascia vencida e servidores bons a recusavam. Agora mostra o motivo de cada falha e testa também reservas.
 - Cópia da agenda no Google Drive: arquivo trancado, lembrete semanal e botão para trazer de volta.

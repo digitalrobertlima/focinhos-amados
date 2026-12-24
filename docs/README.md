@@ -10,3 +10,5 @@ Guia rápido para entender, desenvolver e publicar o projeto.
 - Geolocalização e Privacidade: ./geolocation.md
 - Acessibilidade: ./accessibility.md
 - Agenda da loja, independente (desligada): ./agenda-loja.md
+- Roadmap: ./ROADMAP.md
+- Aplicativo Android: ./aplicativo-android.md
