@@ -7,6 +7,8 @@ import { getPublicKey, finalizeEvent } from './vendor/nostr.mjs';
 import * as N from './loja-nucleo.mjs';
 import { publicar, buscar } from './loja-rede.mjs';
 
+const APP = window.AppAndroid || null; // só existe dentro do aplicativo Android (pasta android/)
+if (APP) Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => APP.copiar(t) } });
 const FA = window.FA; const $ = FA.byId; const esc = FA.esc;
 const COFRE = 'fa:loja:cofre:v1'; const LOCAL = 'fa:loja:agenda:v2';
 const NOMES = { banho: 'Banho', tosa: 'Banho e tosa', unha: 'Unha', fechado: 'Fechado' };
@@ -93,10 +95,19 @@ function pintarCopia() {
   $('lembrete-copia').hidden = !ativos().length || Date.now() - A.copia < 7 * DIA_MS || Date.now() < A.copiaDepois;
   $('lembrete-t').textContent = A.copia ? `A última cópia da agenda no Google foi ${ha}.` : 'A agenda ainda não tem cópia no Google.';
 }
+function pintarAvisos() {
+  if (!APP) return; const e = JSON.parse(APP.estado()); const total = (cfg().relays || []).length; const certo = e.avisos && e.bateria;
+  $('avisos-app').hidden = false; $('avisos-liberar').hidden = certo;
+  $('avisos-estado').textContent = !e.avisos ? 'Os avisos estão desligados neste celular.' : `${e.servidores ? `Ligado: ${e.servidores} de ${total} servidores.` : 'Conectando…'}${certo ? '' : ' Para não falhar com a tela apagada, falta liberar a bateria.'}`;
+}
 async function guardarCopia() {
   const texto = JSON.stringify({ tipo: TIPO_COPIA, v: 1, ...(await trancar(chaveLocal, JSON.stringify({ itens: lista() }))) });
   const nome = `agenda-focinhos-${hoje()}.txt`; const arquivo = new File([texto], nome, { type: 'text/plain' });
-  if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+  if (APP) {
+    const fim = await new Promise((ok) => { window.addEventListener('app:arquivo', (e) => ok(e.detail), { once: true }); APP.guardarArquivo(nome, texto); });
+    if (fim === 'cancelado') return; if (fim !== 'ok') throw new Error('Não consegui guardar a cópia. Tente de novo.');
+    avisar('Cópia guardada. Confira se o arquivo apareceu no Drive.');
+  } else if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
     try { await navigator.share({ files: [arquivo], title: nome }); } catch (e) { if (e.name === 'AbortError') return; throw new Error('O celular não deixou enviar a cópia. Tente de novo.'); }
     avisar('Cópia entregue. Confira se o arquivo apareceu no Drive.');
   } else {
@@ -283,7 +294,7 @@ async function guardarAplicativo() {
   const usados = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && !/sw\.js/.test(u));
   await Promise.all([fetch(location.pathname, { headers: { Accept: 'text/html' } }), ...new Set(usados)].map((u) => (typeof u === 'string' ? fetch(u) : u)));
 }
-async function abrir() { await entrar(palavras); desenhar(); $('meu-codigo').textContent = pub; sincronizar(); guardarAplicativo().catch(() => { /* fica para a próxima */ }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
+async function abrir() { await entrar(palavras); desenhar(); $('meu-codigo').textContent = pub; sincronizar(); if (APP) { APP.vigiar(pub, JSON.stringify(cfg().relays)); pintarAvisos(); setInterval(pintarAvisos, 3000); } if (!APP) guardarAplicativo().catch(() => { /* fica para a próxima */ }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
 async function ocupar(form, fn) { const b = form.querySelector('button'); b.disabled = true; avisar(''); try { await fn(); } catch (e) { avisar(e.message); } finally { b.disabled = false; } }
 
 function iniciar() {
@@ -337,6 +348,10 @@ function iniciar() {
     $('palavras-ver').innerHTML = palavras.split(' ').map((p) => `<li>${esc(p)}</li>`).join(''); setTimeout(() => { $('palavras-ver').innerHTML = ''; }, 60000);
   }); });
   document.querySelectorAll('[data-copia]').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { await guardarCopia(); } catch (e) { avisar(e.message); } finally { b.disabled = false; window.scrollTo(0, 0); } }));
+  if (APP) {
+    $('avisos-testar').addEventListener('click', () => APP.testarAviso()); $('avisos-liberar').addEventListener('click', () => APP.liberar());
+    window.addEventListener('app:pedido', () => { if (sk) sincronizar(); }); window.addEventListener('app:erro', (e) => avisar(e.detail)); window.addEventListener('app:voltou', () => { if (sk) { pintarAvisos(); sincronizar(); } });
+  }
   $('copia-depois').addEventListener('click', () => { A.copiaDepois = Date.now() + DIA_MS; salvar(); pintarCopia(); });
   $('copia-arquivo').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await trazerCopia(f); } catch (x) { avisar(x.message); } window.scrollTo(0, 0); });
   $('testar').addEventListener('click', async (e) => {
@@ -350,7 +365,7 @@ function iniciar() {
   $('sair').addEventListener('click', () => {
     if (!confirm('Apagar a agenda deste celular? Você só volta com as 12 palavras do papel.')) return;
     if (A.sujos.length && !confirm('Há mudanças que ainda não foram para os servidores. Se sair agora, elas se perdem. Sair mesmo assim?')) return;
-    clearTimeout(relogioSync); [COFRE, LOCAL].forEach((k) => localStorage.removeItem(k)); location.reload();
+    if (APP) APP.parar(); clearTimeout(relogioSync); [COFRE, LOCAL].forEach((k) => localStorage.removeItem(k)); location.reload();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && sk) sincronizar(); });
   setInterval(() => { if (!document.hidden && sk && !ocupada()) sincronizar(); }, 60000);
