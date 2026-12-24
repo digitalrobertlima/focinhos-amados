@@ -8,7 +8,7 @@ import { WebSocketServer } from 'ws';
 import * as N from '../assets/js/loja-nucleo.mjs';
 import { publicar, buscar } from '../assets/js/loja-rede.mjs';
 import { generateSecretKey, getPublicKey, verifyEvent } from '../assets/js/vendor/nostr.mjs';
-import { privateKeyFromSeedWords, generateSeedWords } from '../assets/js/vendor/nostr-palavras.mjs';
+import { privateKeyFromSeedWords, generateSeedWords, wordlist } from '../assets/js/vendor/nostr-palavras.mjs';
 
 const raiz = path.resolve(import.meta.dirname, '..'); let falhas = 0;
 const caso = async (nome, fn) => { try { await fn(); console.log(`[OK] ${nome}`); } catch (e) { falhas++; console.error(`[FALHOU] ${nome}\n`, e); } };
@@ -130,7 +130,7 @@ for (const f of ['config.json', 'agenda.html']) { let t = fs.readFileSync(path.j
 let dona; let ctxDona; let WORDS; let pub;
 await caso('dona, primeira vez: 12 palavras, conferência no papel, PIN; nada fica legível no celular', async () => {
   limpar(); ctxDona = await nav.createBrowserContext(); dona = await abrir(ctxDona); const p = dona; await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])'); await p.foto('a1-inicio');
-  await p.click('#criar'); WORDS = await p.$$eval('#palavras li', (l) => l.map((x) => x.textContent)); assert.equal(WORDS.length, 12); await p.click('#anotei');
+  await p.click('#criar'); WORDS = await p.$$eval('#palavras li', (l) => l.map((x) => x.textContent)); assert.equal(WORDS.length, 12); assert.ok(WORDS.every((w) => wordlist.includes(w) && /^[a-z]+$/.test(w)) && wordlist.length === 2048 && wordlist[0] === 'abacate'); await p.click('#anotei');
   for (const e of await p.$$('#conferir input')) await e.type('errada'); await p.click('#e-conferir button'); await p.ate('#aviso', /não confere/);
   for (const e of await p.$$('#conferir input')) { const n = +(await e.evaluate((x) => x.id.slice(2))); await e.evaluate((x) => { x.value = ''; }); await e.type(WORDS[n]); } await p.click('#e-conferir button');
   await p.waitForSelector('#e-pin:not([hidden])'); await p.type('#pin1', '1234'); await p.type('#pin2', '1234'); await p.click('#e-pin button'); await p.ate('#aviso', /6 números/);
@@ -183,9 +183,12 @@ await caso('sem internet: abre com PIN, mostra tudo, aceita mudança e envia qua
 });
 await caso('celular perdido e dois servidores apagados: as 12 palavras trazem tudo de volta e consertam os servidores', async () => {
   const esperado = await dona.texto('#lista'); R[0].ev.clear(); R[1].ev.clear();
-  const p = await abrir(); await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])'); await p.click('#ja-tenho'); await p.type('#digitadas', WORDS.slice().reverse().join(' ')); await p.click('#e-digitar button');
+  const p = await abrir(); await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])'); await p.click('#ja-tenho');
+  await p.type('#digitadas', 'leader monkey parrot ring guide accident before fence cannon height naive bean'); await p.click('#e-digitar button'); await p.ate('#aviso', /número 1 não é da agenda/); await p.$eval('#digitadas', (e) => { e.value = ''; });
+  await p.type('#digitadas', WORDS.slice(0, 11).join(' ')); await p.click('#e-digitar button'); await p.ate('#aviso', /Aqui tem 11/); await p.$eval('#digitadas', (e) => { e.value = ''; });
+  await p.type('#digitadas', WORDS.slice().reverse().join(' ')); await p.click('#e-digitar button');
   const trocada = await p.$eval('#e-pin', (e) => e.hidden); if (trocada) await p.ate('#aviso', /não formam/); else await p.reload().then(() => p.click('#ja-tenho')); await p.evaluate(() => { document.getElementById('digitadas').value = ''; });
-  await p.type('#digitadas', `  ${WORDS.join('  ').toUpperCase()} `); await p.click('#e-digitar button'); await p.type('#pin1', '135791'); await p.type('#pin2', '135791'); await p.click('#e-pin button'); await p.ate('#quando', /em dia/);
+  await p.type('#digitadas', `  ${WORDS.join('  ').replace(/a/, 'á').toUpperCase()} `); await p.click('#e-digitar button'); await p.type('#pin1', '135791'); await p.type('#pin2', '135791'); await p.click('#e-pin button'); await p.ate('#quando', /em dia/);
   await p.evaluate((d) => document.querySelector(`[data-dia="${d}"]`).click(), DIA); await p.ate('#lista', /REX/); assert.equal(await p.texto('#lista'), esperado);
   assert.ok(R.every((r) => [...r.ev.values()].some((e) => N.abrirDia(e, privateKeyFromSeedWords(WORDS.join(' ')))?.dia === DIA)));
   // dois celulares ao mesmo tempo: a mudança de um aparece no outro

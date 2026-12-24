@@ -2,7 +2,7 @@
    - As 12 palavras são a chave de tudo. Ficam neste celular, trancadas por um PIN.
    - A agenda fica criptografada neste celular (abre sem internet) e em vários servidores Nostr (só estas palavras abrem).
    Guia: docs/agenda-loja.md */
-import { generateSeedWords, privateKeyFromSeedWords, validateWords } from './vendor/nostr-palavras.mjs';
+import { generateSeedWords, privateKeyFromSeedWords, validateWords, wordlist } from './vendor/nostr-palavras.mjs';
 import { getPublicKey, finalizeEvent } from './vendor/nostr.mjs';
 import * as N from './loja-nucleo.mjs';
 import { publicar, buscar } from './loja-rede.mjs';
@@ -229,6 +229,8 @@ function marcar(ev, x) {
 /* ---------- Primeira vez, entrar e sair ---------- */
 const passo = (id) => { $('entrada').hidden = false; $('tudo').hidden = true; document.querySelectorAll('#entrada > *').forEach((e) => { e.hidden = e.id !== id; }); window.scrollTo(0, 0); };
 let sorteio = [];
+/* A lista oficial em português não tem acento; quem digitar com acento ou maiúscula também acerta. */
+const semAcento = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 function mostrarPalavras() { $('palavras').innerHTML = palavras.split(' ').map((p) => `<li>${esc(p)}</li>`).join(''); }
 /* Guarda o próprio aplicativo no celular, para abrir mesmo se o site cair (o sw.js cuida do resto). */
 async function guardarAplicativo() {
@@ -255,10 +257,12 @@ function iniciar() {
   });
   $('e-conferir').addEventListener('submit', (e) => {
     e.preventDefault(); const p = palavras.split(' ');
-    if (sorteio.every((n) => v(`c-${n}`).trim().toLowerCase() === p[n])) { avisar(''); passo('e-pin'); } else avisar('Alguma palavra não confere. Olhe no papel.');
+    if (sorteio.every((n) => semAcento(v(`c-${n}`)) === p[n])) { avisar(''); passo('e-pin'); } else avisar('Alguma palavra não confere. Olhe no papel.');
   });
   $('e-digitar').addEventListener('submit', (e) => {
-    e.preventDefault(); const p = v('digitadas').trim().toLowerCase().split(/\s+/).join(' ');
+    e.preventDefault(); const lista = semAcento(v('digitadas')).split(/\s+/); const p = lista.join(' ');
+    if (lista.length !== 12) { avisar(`São 12 palavras. Aqui tem ${lista.length}.`); return; }
+    const errada = lista.findIndex((x) => !wordlist.includes(x)); if (errada >= 0) { avisar(`A palavra número ${errada + 1} não é da agenda. Confira a escrita no papel.`); return; }
     if (!validateWords(p)) { avisar('Essas palavras não formam uma chave. Confira a ordem e a escrita.'); return; }
     palavras = p; $('digitadas').value = ''; avisar(''); passo('e-pin');
   });
