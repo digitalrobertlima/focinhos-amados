@@ -1,4 +1,4 @@
-## 0.5.1
+## 0.4.13
 - Teste dos servidores corrigido: a mensagem de teste nascia vencida e servidores bons a recusavam. Agora mostra o motivo de cada falha e testa também reservas.
 - Cópia da agenda no Google Drive: arquivo trancado, lembrete semanal e botão para trazer de volta.
 - Agenda própria da loja, **desligada**: `config.json` → `agendaLoja.ativo`. Desligada, o agendamento não muda e o site não faz nenhum pedido a mais. Guia em `docs/agenda-loja.md`.

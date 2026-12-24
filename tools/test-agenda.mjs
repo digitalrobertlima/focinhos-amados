@@ -18,10 +18,10 @@ class Relay {
   constructor(porta) { this.ev = new Map(); this.modo = 'normal'; this.url = `ws://localhost:${porta}`; this.w = new WebSocketServer({ port: porta }); this.w.on('connection', (s) => this.conectar(s)); }
   conectar(s) {
     if (this.modo === 'fora') { s.terminate(); return; }
-    let quem = ''; const diz = (...m) => s.send(JSON.stringify(m)); if (this.modo === 'auth') diz('AUTH', 'desafio');
+    let quem = ''; const diz = (...m) => s.send(JSON.stringify(m)); if (/^(auth|esconde)/.test(this.modo)) diz('AUTH', 'desafio');
     s.on('message', (d) => {
       if (this.modo === 'mudo') return; const [t, a, ...f] = JSON.parse(d);
-      if (t === 'AUTH') { const ok = verifyEvent(a) && a.kind === 22242 && a.tags.some((x) => x[1] === 'desafio'); if (ok) quem = a.pubkey; diz('OK', a.id, ok, ''); }
+      if (t === 'AUTH') { const ok = verifyEvent(a) && a.kind === 22242 && a.tags.some((x) => x[1] === 'desafio'); if (ok && this.modo !== 'esconde-recusa') quem = a.pubkey; diz('OK', a.id, ok && this.modo !== 'esconde-recusa', ''); }
       if (t === 'EVENT') {
         if (this.modo === 'recusa' || !verifyEvent(a)) return diz('OK', a.id, false, 'blocked: não');
         if (a.kind === 30078) { const d1 = (x) => x.tags.find((y) => y[0] === 'd')[1]; for (const x of this.ev.values()) if (x.kind === 30078 && x.pubkey === a.pubkey && d1(x) === d1(a)) { if (x.created_at >= a.created_at) return diz('OK', a.id, false, 'replaced: tem mais novo'); this.ev.delete(x.id); } }
@@ -30,7 +30,7 @@ class Relay {
       }
       if (t === 'REQ') {
         if (this.modo === 'auth' && f.some((x) => x.kinds.includes(1059)) && !quem) return diz('CLOSED', a, 'auth-required: identifique-se');
-        for (const x of this.ev.values()) if (f.some((y) => y.kinds.includes(x.kind) && (!y.authors || y.authors.includes(x.pubkey)) && (!y.since || x.created_at >= y.since) && (!y['#p'] || x.tags.some((z) => z[0] === 'p' && y['#p'].includes(z[1]))) && (!y['#d'] || x.tags.some((z) => z[0] === 'd' && y['#d'].includes(z[1]))))) diz('EVENT', a, x);
+        for (const x of this.ev.values()) if (!(/^esconde/.test(this.modo) && x.kind === 1059 && !quem) && f.some((y) => y.kinds.includes(x.kind) && (!y.authors || y.authors.includes(x.pubkey)) && (!y.since || x.created_at >= y.since) && (!y['#p'] || x.tags.some((z) => z[0] === 'p' && y['#p'].includes(z[1]))) && (!y['#d'] || x.tags.some((z) => z[0] === 'd' && y['#d'].includes(z[1]))))) diz('EVENT', a, x);
         diz('EOSE', a);
       }
     });
@@ -78,7 +78,8 @@ await caso('servidores: caído, mudo, que recusa ou que pede identificação nã
   limpar(); const sk = generateSecretKey(); const pub = getPublicKey(sk); const e = N.envelopar(pedido(), pub); const f = [{ kinds: [1059], '#p': [pub] }];
   R[0].modo = 'fora'; R[1].modo = 'auth'; assert.equal(await publicar(URLS, e, { ms: 1500 }), 2);
   R[2].modo = 'fora'; assert.equal((await buscar(URLS, f, { sk, ms: 1500 })).eventos.length, 1); assert.equal((await buscar(URLS, f, { ms: 1500 })).eventos.length, 0);
-  R[0].modo = 'mudo'; R[1].modo = 'recusa'; assert.equal(await publicar(URLS, e, { ms: 800 }), 0);
+  for (const [m, n] of [['esconde', 1], ['esconde-recusa', 0]]) { R.forEach((x) => { x.modo = 'fora'; }); R[1].modo = m; const b = await buscar(URLS, f, { sk, ms: 1500 }); assert.deepEqual([b.eventos.length, b.responderam], [n, 1], m); }
+  R[2].modo = 'fora'; R[0].modo = 'mudo'; R[1].modo = 'recusa'; assert.equal(await publicar(URLS, e, { ms: 800 }), 0);
   limpar(); R[0].ev.set('x', { ...e, content: 'trocado' }); assert.equal((await buscar(URLS, f, { sk })).eventos.length, 0); // servidor mentiroso
 });
 
