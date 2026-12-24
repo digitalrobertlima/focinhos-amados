@@ -140,7 +140,7 @@
   }
   function linkZap(texto) {
     const n = (global.CONFIG && global.CONFIG.business && global.CONFIG.business.phones && global.CONFIG.business.phones.whatsappE164) || '';
-    return `https://wa.me/${n}?text=${encodeURIComponent(texto || '')}`;
+    return `https://wa.me/${n}?text=${encodeURIComponent('[TESTE] ' + (texto || ''))}`;
   }
 
   /* iPhone: abrir em outra aba (target=_blank) pode não fazer nada dentro do Instagram/Facebook ou no app instalado.
