@@ -1,187 +1,310 @@
-/* Agenda da loja: o aplicativo da dona. Mostra os pedidos do site e ajuda a passar para o Bem Prático.
-   Guarda neste celular o código da loja e a última agenda vista (abre mesmo sem internet). */
-(function () {
-  'use strict';
-  const FA = window.FA; const $ = FA.byId; const esc = FA.esc;
-  const CHAVE = 'fa:loja:v1'; const COPIA = 'fa:loja:agenda:v1';
-  const NOMES = { banho: 'Banho', tosa: 'Banho e tosa', unha: 'Unha', fechado: 'Fechado' };
-  let codigo = ''; let itens = []; let dia = ''; let vivo = false;
-  const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
-  const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* cheio/privado */ } };
-  const apagar = (k) => { try { localStorage.removeItem(k); } catch (_) { /* ok */ } };
-  const hoje = () => FA.ymd(new Date());
-  const servidor = () => ((window.CONFIG.payments || {}).sinalOnline || {}).servidor || '';
-  const avisar = (t) => { $('aviso').hidden = !t; $('aviso').textContent = t || ''; };
-  const novoId = () => {
-    const h = [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join('');
-    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-  };
+/* Agenda da loja: o aplicativo da dona. Sem servidor nosso e sem conta em lugar nenhum.
+   - As 12 palavras são a chave de tudo. Ficam neste celular, trancadas por um PIN.
+   - A agenda fica criptografada neste celular (abre sem internet) e em vários servidores Nostr (só estas palavras abrem).
+   Guia: docs/agenda-loja.md */
+import { generateSeedWords, privateKeyFromSeedWords, validateWords } from './vendor/nostr-palavras.mjs';
+import { getPublicKey, finalizeEvent } from './vendor/nostr.mjs';
+import * as N from './loja-nucleo.mjs';
+import { publicar, buscar } from './loja-rede.mjs';
 
-  async function pedir(caminho, corpo) {
-    const r = await fetch(`${servidor()}/loja/${caminho}`, {
-      method: corpo ? 'POST' : 'GET', body: corpo && JSON.stringify(corpo),
-      headers: { Authorization: `Bearer ${codigo}`, 'Content-Type': 'application/json' },
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error(d.erro || 'Não consegui agora.'); e.status = r.status; throw e; }
-    return d;
-  }
-  async function carregar() {
-    try {
-      const d = await pedir('agenda');
-      itens = d.itens; vivo = true; gravar(COPIA, { em: Date.now(), itens }); avisar('');
-      $('quando').textContent = `Atualizada às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-    } catch (e) {
-      if (e.status === 401) { sair(); avisar(e.message); return; }
-      const c = ler(COPIA); vivo = false; itens = (c && c.itens) || [];
-      $('quando').textContent = 'Sem conexão';
-      avisar(c ? `Sem conexão com a agenda. Esta é a última cópia, de ${new Date(c.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : (e.status ? e.message : 'Sem conexão com a agenda.'));
-    }
-    desenhar();
-  }
+const FA = window.FA; const $ = FA.byId; const esc = FA.esc;
+const COFRE = 'fa:loja:cofre:v1'; const LOCAL = 'fa:loja:agenda:v2';
+const NOMES = { banho: 'Banho', tosa: 'Banho e tosa', unha: 'Unha', fechado: 'Fechado' };
+const ICONES = { banho: '🛁', tosa: '🛁✂️', unha: '🐾', fechado: '🔒' };
+const DIA_MS = 864e5;
+let sk = null; let pub = ''; let chaveLocal = null; let palavras = ''; let dia = '';
+let A = null; // { itens: {id: item}, sujos: [dias], ultima: ms, vagas: '', vagasEm: s, completa: ms, relogio: s }
+const vazia = () => ({ itens: {}, sujos: [], ultima: 0, vagas: '', vagasEm: 0, completa: 0, relogio: 0 });
 
-  const ativos = () => itens.filter((i) => i.estado !== 'cancelado');
-  const fone = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 || d.length === 11 ? `55${d}` : d; };
-  const maiuscula = (t) => t.replace(/^./, (c) => c.toUpperCase());
-  /* Mensagem já começada: ela só completa. */
-  function linkCliente(i, texto) {
-    const oi = `Oi${i.tutor ? `, ${i.tutor.split(' ')[0]}` : ''}! Aqui é da Focinhos Amados 🐾`;
-    return `https://wa.me/${fone(i.tel)}?text=${encodeURIComponent(`${oi}\n${texto}`)}`;
-  }
-  const doQue = (i) => `${i.tipo === 'unha' ? 'o corte de unha' : i.tipo === 'tosa' ? 'o banho e tosa' : 'o banho'} de ${i.pet || 'seu pet'}`;
-  const quando = (d, h) => `${FA.dataLonga(d).replace(/^(hoje|amanhã), /, '')}, às ${h}`;
-  function oferecerAviso(i, titulo, texto) {
-    if (!fone(i.tel)) return;
-    $('avisar-t').textContent = titulo; $('avisar-zap').href = linkCliente(i, texto); $('avisar').hidden = false; window.scrollTo(0, 0);
-  }
-  const vaga = (h) => (h.slice(3) < '30' ? `${h.slice(0, 3)}00` : `${h.slice(0, 3)}30`);
-  /* Ela decide sempre; o aplicativo só avisa se o horário parece cheio. */
-  function podeEncaixar(d, h, menos) {
-    const la = ativos().filter((x) => x.id !== menos && x.dia === d && x.estado === 'confirmado' && x.tipo !== 'unha' && (x.hora ? vaga(x.hora) === vaga(h) : true));
-    if (la.some((x) => x.tipo === 'fechado')) return confirm('Esse horário está fechado. Marcar mesmo assim?');
-    const max = (window.CONFIG.booking || {}).petsAtSameTime || 2;
-    return la.length < max || confirm(`Já tem ${la.length} pets nesse horário: ${la.map((x) => x.pet).join(', ')}. Marcar mesmo assim?`);
-  }
-  function cartao(i, falta) {
-    if (i.tipo === 'fechado') {
-      return `<div class="cartao ag-item"><h3><b>${esc(i.hora || 'Dia todo')}</b> Fechado</h3><div class="ag-acoes"><button type="button" class="btn btn-claro" data-acao="cancelar" data-id="${esc(i.id)}">Reabrir</button></div></div>`;
-    }
-    const canc = i.estado === 'cancelado'; const f = fone(i.tel);
-    const b = (acao, texto, tipo = 'claro') => `<button type="button" class="btn btn-${tipo}" data-acao="${acao}" data-id="${esc(i.id)}">${texto}</button>`;
-    return `<article class="cartao ag-item ${canc ? 'cancelado' : ''}">
-      ${falta ? `<p class="muted">${esc(FA.dataLonga(i.dia))}</p>` : ''}
-      <h3><b>${esc(i.hora)}</b> ${esc(i.pet || 'Pet')}</h3>
-      <p>${NOMES[i.tipo]}${i.tutor ? ` · ${esc(i.tutor)}` : ''}</p>
-      ${i.entrada ? `<span class="ag-marca">Entrada paga: ${(i.entrada / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>` : ''}
-      ${canc ? '<span class="ag-marca espera">Cancelado</span>' : i.estado === 'pedido' ? '<span class="ag-marca espera">A confirmar</span>' : ''}
-      ${!canc && i.no_bp ? '<span class="ag-marca">No Bem Prático ✓</span>' : ''}
-      ${canc ? '' : `<div class="ag-acoes">
-        ${f ? `<a class="btn btn-zap" href="${esc(linkCliente(i, `É sobre ${doQue(i)}, ${quando(i.dia, i.hora)}.`))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
-        ${b('horario', 'Mudar horário')}
-        ${falta ? b('copiar', 'Copiar ficha') + b('bp', 'Já passei', 'principal') : ''}</div>
-        <form class="ag-mudar" data-id="${esc(i.id)}" hidden><div class="ag-2">
-          <div class="campo"><label>Novo dia<input class="entrada" type="date" name="dia" value="${esc(i.dia)}" required></label></div>
-          <div class="campo"><label>Nova hora<input class="entrada" type="time" name="hora" value="${esc(i.hora)}" required></label></div></div>
-          <button class="btn btn-principal btn-largo">Salvar novo horário</button></form>`}
-      ${canc ? '' : `<details${falta ? '' : ' open'}><summary>Mais</summary>
-        ${i.texto ? `<pre>${esc(i.texto)}</pre>` : ''}
-        <div class="ag-acoes">
-        ${f ? `<a class="btn btn-claro" href="tel:+${f}">Ligar</a>` : ''}
-        ${falta ? '' : b('copiar', 'Copiar ficha')}${i.no_bp ? b('desfazerBp', 'Não passei') : ''}${b('cancelar', 'Cancelar')}
-        </div></details>`}</article>`;
-  }
-  /* Linha do dia, no mesmo desenho da agenda do Bem Prático: início e fim, TUTOR (PET) e ícones. Tocar abre as ações. */
-  const ICONES = { banho: ['🛁', 'Banho'], tosa: ['🛁✂️', 'Banho e tosa'], unha: ['🐾', 'Unha'], fechado: ['🔒', 'Fechado'] };
-  function linha(i) {
-    const [ic, nome] = ICONES[i.tipo]; const est = i.estado === 'cancelado' ? 'cancelado' : i.estado === 'pedido' ? 'espera' : i.no_bp ? 'ok' : 'falta';
-    const quem = i.tipo === 'fechado' ? 'Fechado' : i.tutor ? `${i.tutor} (${i.pet})` : i.pet;
-    const extra = { cancelado: 'Cancelado', espera: 'A confirmar', falta: 'Falta passar', ok: '' }[est];
-    return `<details class="ag-linha ${est}"><summary>
-      <span class="h"><b>${esc(i.hora || 'Dia todo')}</b>${i.fim ? `<small>${esc(i.fim)}</small>` : ''}</span>
-      <span class="q"><b>${esc(quem)}</b>${extra ? `<small>${extra}${i.entrada ? ' · entrada paga' : ''}</small>` : i.entrada ? '<small>Entrada paga</small>' : ''}</span>
-      <span class="i">${i.taxi ? '<span role="img" aria-label="Táxi Dog">🚐</span>' : ''}<span role="img" aria-label="${nome}">${ic}</span></span></summary>
-      ${cartao(i, false)}</details>`;
-  }
-  function ficha(i) {
-    return [`Pet: ${i.pet}`, `Serviço: ${NOMES[i.tipo]}`, `Dia: ${i.dia.split('-').reverse().join('/')} às ${i.hora}${i.fim ? ` até ${i.fim}` : ''}`, i.taxi && 'Transporte: Táxi Dog', i.tutor && `Tutor: ${i.tutor}`, i.tel && `Telefone: ${i.tel}`,
-      i.entrada && `Entrada paga: R$ ${(i.entrada / 100).toFixed(2).replace('.', ',')} (descontar do valor final)`, i.codigo && `Código: ${i.codigo}`, i.texto && `\n${i.texto}`].filter(Boolean).join('\n');
-  }
-  function desenhar() {
-    $('entrar').hidden = true; $('tudo').hidden = false;
-    const h = hoje(); if (!dia || dia < h) dia = h;
-    const falta = ativos().filter((i) => !i.no_bp && i.tipo !== 'fechado' && i.dia >= h);
-    $('falta').hidden = !falta.length;
-    $('falta-t').textContent = `Falta passar para o Bem Prático: ${falta.length}`;
-    $('falta-lista').innerHTML = falta.map((i) => cartao(i, true)).join('');
-    const dias = new Set([h, dia, ...ativos().map((i) => i.dia).filter((d) => d >= h)]);
-    $('dias').innerHTML = [...dias].sort().map((d) => {
-      const n = ativos().filter((i) => i.dia === d && i.tipo !== 'fechado').length; const x = FA.lerYmd(d);
-      return `<button type="button" data-dia="${d}" aria-pressed="${d === dia}"><small>${d === h ? 'hoje' : FA.DIAS_CURTOS[x.getDay()]}</small>${x.getDate()}/${x.getMonth() + 1}<small>${n} pet${n === 1 ? '' : 's'}</small></button>`;
-    }).join('');
-    $('dia-t').textContent = maiuscula(FA.dataLonga(dia));
-    const doDia = itens.filter((i) => i.dia === dia && !(i.tipo === 'fechado' && i.estado === 'cancelado'));
-    $('lista').innerHTML = doDia.length ? doDia.map(linha).join('') : '<p class="vazio">Nenhum agendamento neste dia.</p>';
-    document.querySelectorAll('[data-acao]:not([data-acao="copiar"]):not([data-acao="horario"]), #marcar button, #fechar button, .ag-mudar button').forEach((b) => { b.disabled = !vivo; });
-  }
-  async function agir(b) {
-    const i = itens.find((x) => x.id === b.dataset.id); const acao = b.dataset.acao; if (!i) return;
-    if (acao === 'copiar') {
-      try { await navigator.clipboard.writeText(ficha(i)); b.textContent = 'Copiada ✓'; } catch (_) { avisar('Não consegui copiar. Abra “Mais” e copie com o dedo.'); }
-      return;
-    }
-    if (acao === 'horario') { const f = b.closest('.ag-item').querySelector('.ag-mudar'); f.hidden = !f.hidden; return; }
-    if (acao === 'cancelar' && i.tipo !== 'fechado' && !confirm(`Cancelar ${i.pet} às ${i.hora}?${i.entrada ? '\n\nA entrada NÃO é devolvida sozinha. Para devolver, use o aplicativo do Mercado Pago.' : ''}`)) return;
-    b.disabled = true;
-    try {
-      await pedir('mudar', { id: i.id, acao }); await carregar();
-      if (acao === 'cancelar' && i.tipo !== 'fechado') oferecerAviso(i, `${i.pet} foi cancelado.`, `Não vamos conseguir atender ${doQue(i)}, ${quando(i.dia, i.hora)}. Quer escolher outro horário?`);
-    } catch (e) { avisar(e.status ? e.message : 'Sem conexão. Nada foi mudado.'); b.disabled = false; }
-  }
-  async function mudarHorario(ev) {
-    ev.preventDefault(); const f = ev.target; const i = itens.find((x) => x.id === f.dataset.id); const b = f.querySelector('button');
-    const d = f.elements.dia.value; const h = f.elements.hora.value;
-    if (!i || b.disabled || !podeEncaixar(d, h, i.id)) return;
-    b.disabled = true;
-    try {
-      await pedir('mudar', { id: i.id, acao: 'horario', dia: d, hora: h }); dia = d; await carregar();
-      oferecerAviso(i, `${i.pet}: ${quando(d, h)}. Avise o cliente.`, `Sobre ${doQue(i)}: conseguimos ${quando(d, h)}. Pode ser?`);
-    } catch (e) { avisar(e.status ? e.message : 'Sem conexão. Nada foi mudado.'); b.disabled = false; window.scrollTo(0, 0); }
-  }
-  async function enviar(ev, dados) {
-    ev.preventDefault(); const f = ev.target; const b = f.querySelector('button'); if (b.disabled) return;
-    if (dados.tipo !== 'fechado' && dados.tipo !== 'unha' && !podeEncaixar(dados.dia, dados.hora)) return;
-    b.disabled = true;
-    f.dataset.id = f.dataset.id || novoId(); // repetir depois de falha não marca em dobro
-    try {
-      await pedir('marcar', { id: f.dataset.id, ...dados }); delete f.dataset.id;
-      dia = dados.dia; f.reset(); f.closest('details').open = false; await carregar(); window.scrollTo(0, 0);
-    } catch (e) { avisar(e.status ? e.message : 'Sem conexão. Nada foi marcado.'); window.scrollTo(0, 0); } finally { b.disabled = !vivo; }
-  }
-  function sair() { codigo = ''; $('avisar').hidden = true; apagar(CHAVE); apagar(COPIA); itens = []; $('tudo').hidden = true; $('entrar').hidden = false; $('quando').textContent = 'Uso interno'; }
+/* ---------- Guardar neste celular, sempre criptografado ---------- */
+const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const b64 = (b) => { let t = ''; new Uint8Array(b).forEach((n) => { t += String.fromCharCode(n); }); return btoa(t); };
+const deB64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+const enc = new TextEncoder(); const dec = new TextDecoder();
+async function chaveDoPin(pin, sal) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: 600000 }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function trancar(chave, texto) { const iv = crypto.getRandomValues(new Uint8Array(12)); return { iv: b64(iv), d: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, chave, enc.encode(texto))) }; }
+const destrancar = async (chave, x) => dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(x.iv) }, chave, deB64(x.d)));
+async function guardarCofre(pin) {
+  const sal = crypto.getRandomValues(new Uint8Array(16));
+  if (!gravar(COFRE, { sal: b64(sal), ...(await trancar(await chaveDoPin(pin, sal), palavras)) })) throw new Error('Este navegador não deixa guardar dados.');
+}
+async function entrar(p) {
+  palavras = p; sk = privateKeyFromSeedWords(p); pub = getPublicKey(sk);
+  chaveLocal = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new Uint8Array([...enc.encode('focinhos:local:'), ...sk])), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  A = vazia(); const x = ler(LOCAL);
+  if (x) { try { A = { ...vazia(), ...JSON.parse(await destrancar(chaveLocal, x)) }; } catch { /* agenda de outra chave: começa pelos servidores */ } }
+}
+let fila = Promise.resolve();
+function salvar() { // em fila: a gravação mais nova é sempre a última
+  const texto = JSON.stringify(A); const c = chaveLocal;
+  fila = fila.then(async () => { if (!gravar(LOCAL, await trancar(c, texto))) avisar('O celular está sem espaço para guardar a agenda.'); });
+  return fila;
+}
 
-  function iniciar() {
-    if (!servidor()) { $('quando').textContent = 'Desligada'; avisar('A agenda ainda não foi ligada.'); return; }
-    const horas = ((window.CONFIG.booking || {}).arrivalTimes || []).map((h) => `<option>${esc(h)}</option>`).join('');
-    $('f-hora').innerHTML = `<option value="">Dia todo</option>${horas}`;
-    // Link de entrada: agenda.html#codigo=… (a parte depois do # não vai para servidor nenhum)
-    const m = location.hash.match(/^#codigo=(.+)$/);
-    if (m) { gravar(CHAVE, decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); }
-    codigo = ler(CHAVE) || '';
-    $('entrar').addEventListener('submit', (e) => { e.preventDefault(); codigo = $('codigo').value.trim(); $('codigo').value = ''; gravar(CHAVE, codigo); carregar(); });
-    $('atualizar').addEventListener('click', () => codigo && carregar());
-    $('sair').addEventListener('click', () => { if (confirm('Sair? Você vai precisar do código da loja para entrar de novo.')) { sair(); avisar(''); } });
-    $('tudo').addEventListener('click', (e) => {
-      const d = e.target.closest('[data-dia]'); if (d) { dia = d.dataset.dia; desenhar(); return; }
-      const b = e.target.closest('[data-acao]'); if (b) agir(b);
-    });
-    $('tudo').addEventListener('submit', (e) => { if (e.target.matches('.ag-mudar')) mudarHorario(e); });
-    ['avisar-zap', 'avisar-nao'].forEach((id) => $(id).addEventListener('click', () => { $('avisar').hidden = true; }));
-    const v = (id) => $(id).value;
-    $('marcar').addEventListener('submit', (e) => enviar(e, { dia: v('m-dia'), hora: v('m-hora'), tipo: v('m-tipo'), pet: v('m-pet'), tutor: v('m-tutor'), tel: v('m-tel'), fim: v('m-fim'), taxi: !!v('m-taxi') }));
-    $('fechar').addEventListener('submit', (e) => enviar(e, { dia: v('f-dia'), hora: v('f-hora'), tipo: 'fechado' }));
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && codigo) carregar(); });
-    setInterval(() => { if (!document.hidden && codigo && !document.querySelector('.ag details[open], .ag-mudar:not([hidden])')) carregar(); }, 60000);
-    if (codigo) carregar(); else sair();
+/* ---------- Agenda ---------- */
+const cfg = () => window.CONFIG.agendaLoja || {}; const ag = () => window.CONFIG.booking || {};
+const hoje = () => FA.ymd(new Date());
+const lista = () => Object.values(A.itens).sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora) || a.criado - b.criado);
+const ativos = () => lista().filter((i) => i.estado !== 'cancelado');
+const sujar = (...dias) => { A.sujos = [...new Set([...A.sujos, ...dias])]; };
+function mudar(i, novo) {
+  const antes = i.dia; A.itens[i.id] = { ...i, ...novo, mudou: Math.max(Date.now(), i.mudou + 1) };
+  sujar(antes, A.itens[i.id].dia); salvar(); desenhar(); sincronizarLogo();
+}
+const valido = (i) => i && typeof i.id === 'string' && N.DIA.test(i.dia) && typeof i.hora === 'string' && Object.hasOwn(NOMES, i.tipo) && Number(i.mudou) > 0;
+/* Junta o que veio dos servidores com o que está aqui. Vale a mudança mais nova de cada item (serve para dois celulares). */
+async function juntar(eventos) {
+  const porNome = new Map();
+  for (const e of eventos.filter((x) => x.kind === N.KIND_DOC && x.pubkey === pub)) {
+    const d = (e.tags.find((t) => t[0] === 'd') || [])[1]; const a = porNome.get(d);
+    if (!a || e.created_at > a.created_at) porNome.set(d, e);
   }
-  if (FA.pronto) iniciar(); else document.addEventListener('fa:pronto', iniciar, { once: true });
-})();
+  const la = new Map(); const velho = FA.ymd(new Date(Date.now() - 60 * DIA_MS));
+  for (const e of porNome.values()) {
+    A.relogio = Math.max(A.relogio, Math.min(e.created_at, Math.floor(Date.now() / 1000) + 600));
+    const d = N.abrirDia(e, sk); if (!d || d.dia < velho) continue;
+    for (const i of d.itens) {
+      if (!valido(i)) continue;
+      la.set(i.id, i.mudou); const meu = A.itens[i.id];
+      if (!meu || i.mudou > meu.mudou) A.itens[i.id] = i;
+    }
+  }
+  let novos = 0;
+  const envelopes = eventos.filter((x) => x.kind === 1059).map((e) => N.abrirEnvelope(e, sk)).filter(Boolean).sort((a, b) => a.itens[0].criado - b.itens[0].criado);
+  for (const p of envelopes) {
+    if (novos > 200 || p.itens[0].dia < hoje() || A.itens[p.itens[0].id]) continue;
+    for (const i of p.itens) { A.itens[i.id] = i; sujar(i.dia); novos++; }
+  }
+  for (const p of envelopes) for (const antigo of p.substitui) { // o cliente voltou e trocou o horário antes de terminar
+    if (p.itens[0].id.startsWith(antigo)) continue;
+    lista().filter((i) => i.id.startsWith(`${antigo}-`) && i.estado === 'pedido' && !i.bp && !i.segura && i.criado <= p.itens[0].criado).forEach((i) => { A.itens[i.id] = { ...i, estado: 'cancelado', mudou: i.mudou + 1 }; sujar(i.dia); });
+  }
+  return { la, novos };
+}
+let rodando = null; let denovo = false; let relogioSync = null;
+function sincronizarLogo() { clearTimeout(relogioSync); relogioSync = setTimeout(sincronizar, 700); }
+function sincronizar() {
+  if (rodando) { denovo = true; return rodando; }
+  rodando = (async () => {
+    const relays = cfg().relays || []; $('quando').textContent = 'Conferindo pedidos…';
+    const desde = A.ultima ? Math.floor(A.ultima / 1000) - 3 * 86400 : Math.floor(Date.now() / 1000) - 60 * 86400; // a hora dos envelopes é disfarçada em até 2 dias
+    const { eventos, responderam } = await buscar(relays, [{ kinds: [1059], '#p': [pub], since: desde, limit: 500 }, { kinds: [N.KIND_DOC], authors: [pub], limit: 500 }], { sk });
+    if (!responderam) { situacao(false); return; }
+    const inicio = Date.now(); const { la, novos } = await juntar(eventos);
+    // Conserto automático: se os servidores perderam algum dia, ele é mandado de novo. Uma vez por semana, manda tudo.
+    const semana = Date.now() - A.completa > 7 * DIA_MS; if (semana) A.completa = Date.now();
+    lista().forEach((i) => { if (i.dia >= hoje() && (semana || !(la.get(i.id) >= i.mudou))) sujar(i.dia); });
+    A.ultima = inicio; await salvar(); desenhar();
+    const minimo = Math.min(2, relays.length); const agora = () => { A.relogio = Math.max(A.relogio + 1, Math.floor(Date.now() / 1000)); return A.relogio; };
+    let ok = true;
+    for (const d of [...A.sujos]) {
+      const itens = lista().filter((i) => i.dia === d); const versao = JSON.stringify(itens);
+      const n = await publicar(relays, await N.docDia(sk, d, itens, agora()), { sk });
+      if (n < minimo) { ok = false; break; }
+      if (JSON.stringify(lista().filter((i) => i.dia === d)) === versao) A.sujos = A.sujos.filter((x) => x !== d);
+    }
+    const busy = N.ocupacao(lista(), hoje(), ag().arrivalTimes || []); const texto = JSON.stringify(busy);
+    if (ok && (texto !== A.vagas || Date.now() / 1000 - A.vagasEm > 86400)) {
+      const em = agora(); if (await publicar(relays, N.docVagas(sk, busy, em), { sk }) >= minimo) { A.vagas = texto; A.vagasEm = em; } else ok = false;
+    }
+    await salvar(); situacao(ok, responderam); if (novos) FA.vibrar([80, 60, 80]);
+  })().catch((e) => { console.error(e); situacao(false); }).finally(() => { rodando = null; if (denovo) { denovo = false; sincronizarLogo(); } });
+  return rodando;
+}
+function situacao(ok, n) {
+  const h = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  $('quando').textContent = ok ? `Em dia às ${h} · ${n} servidores` : 'Guardada neste celular';
+  if (!ok) avisar(`Sem conexão com os servidores. Pode usar normalmente: ${A.sujos.length ? 'suas mudanças estão guardadas neste celular e serão enviadas depois' : 'esta é a última agenda guardada neste celular'}.`); else if (/^Sem conexão/.test($('aviso').textContent)) avisar('');
+}
+const avisar = (t) => { $('aviso').hidden = !t; $('aviso').textContent = t || ''; };
+
+/* ---------- Mensagens prontas para o cliente ---------- */
+const fone = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 || d.length === 11 ? `55${d}` : d.length >= 12 && d.length <= 13 ? d : ''; };
+const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const linkCliente = (i, texto) => `https://wa.me/${fone(i.tel)}?text=${encodeURIComponent(`Oi${i.tutor ? `, ${i.tutor.split(' ')[0]}` : ''}! Aqui é da Focinhos Amados 🐾\n${texto}`)}`;
+const doQue = (i) => `${i.tipo === 'unha' ? 'o corte de unha' : i.tipo === 'tosa' ? 'o banho e tosa' : 'o banho'} de ${i.pet || 'seu pet'}`;
+const quando = (d, h) => `${FA.dataLonga(d).replace(/^(hoje|amanhã), /, '')}, às ${h}`;
+function oferecerAviso(i, titulo, texto) {
+  if (!fone(i.tel)) return;
+  $('avisar-t').textContent = titulo; $('avisar-zap').href = linkCliente(i, texto); $('avisar').hidden = false; window.scrollTo(0, 0);
+}
+/* Ela decide sempre; o aplicativo só avisa se o horário parece cheio. */
+function podeEncaixar(d, h, tipo, menos) {
+  const la = ativos().filter((x) => x.id !== menos && x.dia === d && N.ocupa(x) && (!x.hora || N.faixa(x.hora) === N.faixa(h)));
+  if (la.some((x) => x.tipo === 'fechado')) return confirm('Esse horário está fechado. Marcar mesmo assim?');
+  if (tipo === 'unha') return true;
+  const ja = { caes: la.length, tosas: la.filter((x) => x.tipo === 'tosa').length };
+  return N.cabe(ja, { caes: 1, tosas: tipo === 'tosa' ? 1 : 0 }, ag()) || confirm(`Nesse horário já tem: ${la.map((x) => `${x.pet} (${NOMES[x.tipo].toLowerCase()})`).join(', ')}. Marcar mesmo assim?`);
+}
+
+/* ---------- Tela ---------- */
+function cartao(i, falta) {
+  if (i.tipo === 'fechado') return `<div class="cartao ag-item"><h3><b>${esc(i.hora || 'Dia todo')}</b> Fechado</h3><div class="ag-acoes"><button type="button" class="btn btn-claro" data-acao="cancelar" data-id="${esc(i.id)}">Reabrir</button></div></div>`;
+  const canc = i.estado === 'cancelado'; const f = fone(i.tel);
+  const b = (acao, texto, tipo = 'claro') => `<button type="button" class="btn btn-${tipo}" data-acao="${acao}" data-id="${esc(i.id)}">${texto}</button>`;
+  return `<article class="cartao ag-item ${canc ? 'cancelado' : ''}">
+    ${falta ? `<p class="muted">${esc(FA.dataLonga(i.dia))}</p>` : ''}
+    <h3><b>${esc(i.hora)}</b> ${esc(i.pet || 'Pet')}</h3>
+    <p>${NOMES[i.tipo]}${i.tutor ? ` · ${esc(i.tutor)}` : ''}${i.taxi ? ' · Táxi Dog' : ''}</p>
+    ${i.entrada ? `<span class="ag-marca">Entrada recebida: ${reais(i.entrada)}</span>` : i.pix && !canc ? `<span class="ag-marca espera">Conferir Pix no banco: ${reais(i.pix)} · ${esc(i.codigo)}</span>` : ''}
+    ${canc ? '<span class="ag-marca espera">Cancelado</span>' : i.estado === 'pedido' ? '<span class="ag-marca espera">A confirmar</span>' : ''}
+    ${!canc && i.bp ? '<span class="ag-marca">No Bem Prático ✓</span>' : ''}
+    ${canc ? '' : `<div class="ag-acoes">
+      ${f ? `<a class="btn btn-zap" href="${esc(linkCliente(i, `É sobre ${doQue(i)}, ${quando(i.dia, i.hora)}.`))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+      ${b('horario', 'Mudar horário')}
+      ${i.pix && !i.entrada ? b('pix', 'O Pix caiu') : ''}
+      ${falta ? b('copiar', 'Copiar ficha') + b('bp', 'Já passei', 'principal') : ''}</div>
+      <form class="ag-mudar" data-id="${esc(i.id)}" hidden><div class="ag-2">
+        <div class="campo"><label>Novo dia<input class="entrada" type="date" name="dia" value="${esc(i.dia)}" required></label></div>
+        <div class="campo"><label>Nova hora<input class="entrada" type="time" name="hora" value="${esc(i.hora)}" required></label></div></div>
+        <button class="btn btn-principal btn-largo">Salvar novo horário</button></form>
+    <details${falta ? '' : ' open'}><summary>Mais</summary>${i.texto ? `<pre>${esc(i.texto)}</pre>` : ''}
+      <div class="ag-acoes">${f ? `<a class="btn btn-claro" href="tel:+${f}">Ligar</a>` : ''}${falta ? '' : b('copiar', 'Copiar ficha')}${i.bp ? b('desfazerBp', 'Não passei') : ''}${i.entrada ? b('desfazerPix', 'O Pix não caiu') : ''}${b('cancelar', 'Cancelar')}</div></details>`}</article>`;
+}
+/* Linha do dia, no mesmo desenho da agenda do Bem Prático: início e fim, TUTOR (PET) e ícones. Tocar abre as ações. */
+function linha(i) {
+  const est = i.estado === 'cancelado' ? 'cancelado' : i.estado === 'pedido' ? 'espera' : i.bp ? 'ok' : 'falta';
+  const quem = i.tipo === 'fechado' ? 'Fechado' : i.tutor ? `${i.tutor} (${i.pet})` : i.pet;
+  const extra = [{ cancelado: 'Cancelado', espera: 'A confirmar', falta: 'Falta passar', ok: '' }[est], i.entrada ? 'entrada recebida' : i.pix && est !== 'cancelado' ? 'conferir Pix' : ''].filter(Boolean).join(' · ');
+  return `<details class="ag-linha ${est}"><summary>
+    <span class="h"><b>${esc(i.hora || 'Dia todo')}</b>${i.fim ? `<small>${esc(i.fim)}</small>` : ''}</span>
+    <span class="q"><b>${esc(quem)}</b>${extra ? `<small>${extra}</small>` : ''}</span>
+    <span class="i">${i.taxi ? '<span role="img" aria-label="Táxi Dog">🚐</span>' : ''}<span role="img" aria-label="${NOMES[i.tipo]}">${ICONES[i.tipo]}</span></span></summary>
+    ${cartao(i, false)}</details>`;
+}
+const ficha = (i) => [`Pet: ${i.pet}`, `Serviço: ${NOMES[i.tipo]}`, `Dia: ${i.dia.split('-').reverse().join('/')} às ${i.hora}${i.fim ? ` até ${i.fim}` : ''}`, i.taxi && 'Transporte: Táxi Dog', i.tutor && `Tutor: ${i.tutor}`, i.tel && `Telefone: ${i.tel}`,
+  i.entrada && `Entrada recebida: ${reais(i.entrada)} (descontar do valor final)`, i.pix && !i.entrada && `Pix a conferir: ${reais(i.pix)}, código ${i.codigo}`, i.texto && `\n${i.texto}`].filter(Boolean).join('\n');
+const ocupada = () => document.querySelector('.ag-mudar:not([hidden]), .ag-linha[open], .ag-item details[open]:not(.ag-linha details), #tudo > details[open]');
+function desenhar(sempre = true) {
+  if (!sempre && ocupada()) return;
+  $('entrada').hidden = true; $('tudo').hidden = false;
+  const h = hoje(); if (!dia || dia < h) dia = h;
+  const falta = ativos().filter((i) => !i.bp && i.tipo !== 'fechado' && i.dia >= h);
+  $('falta').hidden = !falta.length;
+  $('falta-t').textContent = `Falta passar para o Bem Prático: ${falta.length}`;
+  $('falta-lista').innerHTML = falta.map((i) => cartao(i, true)).join('');
+  const dias = new Set([h, dia, ...ativos().map((i) => i.dia).filter((d) => d >= h)]);
+  $('dias').innerHTML = [...dias].sort().map((d) => {
+    const n = ativos().filter((i) => i.dia === d && i.tipo !== 'fechado').length; const x = FA.lerYmd(d);
+    return `<button type="button" data-dia="${d}" aria-pressed="${d === dia}"><small>${d === h ? 'hoje' : FA.DIAS_CURTOS[x.getDay()]}</small>${x.getDate()}/${x.getMonth() + 1}<small>${n} pet${n === 1 ? '' : 's'}</small></button>`;
+  }).join('');
+  $('dia-t').textContent = FA.dataLonga(dia).replace(/^./, (c) => c.toUpperCase());
+  const doDia = lista().filter((i) => i.dia === dia && !(i.tipo === 'fechado' && i.estado === 'cancelado'));
+  $('lista').innerHTML = doDia.length ? doDia.map(linha).join('') : '<p class="vazio">Nenhum agendamento neste dia.</p>';
+}
+async function agir(b) {
+  const i = A.itens[b.dataset.id]; const acao = b.dataset.acao; if (!i) return;
+  if (acao === 'copiar') { try { await navigator.clipboard.writeText(ficha(i)); b.textContent = 'Copiada ✓'; } catch { avisar('Não consegui copiar. Abra “Mais” e copie com o dedo.'); } }
+  if (acao === 'horario') { const f = b.closest('.ag-item').querySelector('.ag-mudar'); f.hidden = !f.hidden; }
+  if (acao === 'bp') mudar(i, { bp: 1, estado: 'confirmado' }); // se está no Bem Prático, está marcado
+  if (acao === 'desfazerBp') mudar(i, { bp: 0 });
+  if (acao === 'pix' && confirm(`Você viu no banco o Pix de ${reais(i.pix)}? Não confie em comprovante enviado pelo cliente.`)) mudar(i, { entrada: i.pix });
+  if (acao === 'desfazerPix') mudar(i, { entrada: 0 });
+  if (acao === 'cancelar') {
+    if (i.tipo === 'fechado') { mudar(i, { estado: 'cancelado' }); return; }
+    if (!confirm(`Cancelar ${i.pet} às ${i.hora}?${i.entrada ? '\n\nA entrada não é devolvida sozinha: faça a devolução no aplicativo do banco.' : ''}`)) return;
+    mudar(i, { estado: 'cancelado' }); oferecerAviso(i, `${i.pet} foi cancelado.`, `Não vamos conseguir atender ${doQue(i)}, ${quando(i.dia, i.hora)}. Quer escolher outro horário?`);
+  }
+}
+function mudarHorario(ev) {
+  ev.preventDefault(); const i = A.itens[ev.target.dataset.id]; const d = ev.target.elements.dia.value; const h = ev.target.elements.hora.value;
+  if (!i || !N.DIA.test(d) || !N.HORA.test(h) || !podeEncaixar(d, h, i.tipo, i.id)) return;
+  dia = d < hoje() ? dia : d;
+  mudar(i, { dia: d, hora: h, fim: '', segura: 1, bp: 0 }); // volta para "falta passar": o Bem Prático também precisa mudar
+  oferecerAviso(i, `${i.pet}: ${quando(d, h)}. Avise o cliente.`, `Sobre ${doQue(i)}: conseguimos ${quando(d, h)}. Pode ser?`);
+}
+function marcar(ev, x) {
+  ev.preventDefault();
+  if (!N.DIA.test(x.dia) || (x.fim && x.fim <= x.hora)) { avisar('O término precisa ser depois do início.'); window.scrollTo(0, 0); return; }
+  if (x.tipo !== 'fechado' && !podeEncaixar(x.dia, x.hora, x.tipo)) return;
+  const t = Date.now(); const id = N.novoId();
+  A.itens[id] = { id, fim: '', taxi: false, pet: '', tutor: '', tel: '', texto: '', segura: 0, bp: x.tipo === 'fechado' ? 1 : 0, pix: 0, codigo: '', entrada: 0, estado: 'confirmado', criado: t, mudou: t, ...x };
+  sujar(x.dia); if (x.dia >= hoje()) dia = x.dia; ev.target.reset(); ev.target.closest('details').open = false; avisar(''); salvar(); desenhar(); sincronizarLogo(); window.scrollTo(0, 0);
+}
+
+/* ---------- Primeira vez, entrar e sair ---------- */
+const passo = (id) => { $('entrada').hidden = false; $('tudo').hidden = true; document.querySelectorAll('#entrada > *').forEach((e) => { e.hidden = e.id !== id; }); window.scrollTo(0, 0); };
+let sorteio = [];
+function mostrarPalavras() { $('palavras').innerHTML = palavras.split(' ').map((p) => `<li>${esc(p)}</li>`).join(''); }
+/* Guarda o próprio aplicativo no celular, para abrir mesmo se o site cair (o sw.js cuida do resto). */
+async function guardarAplicativo() {
+  if (!navigator.serviceWorker || !(await navigator.serviceWorker.ready)) return;
+  if (!navigator.serviceWorker.controller) await new Promise((ok) => { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 5000); });
+  const usados = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && !/sw\.js/.test(u));
+  await Promise.all([fetch(location.pathname, { headers: { Accept: 'text/html' } }), ...new Set(usados)].map((u) => (typeof u === 'string' ? fetch(u) : u)));
+}
+async function abrir() { await entrar(palavras); desenhar(); $('meu-codigo').textContent = pub; sincronizar(); guardarAplicativo().catch(() => { /* fica para a próxima */ }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
+async function ocupar(form, fn) { const b = form.querySelector('button'); b.disabled = true; avisar(''); try { await fn(); } catch (e) { avisar(e.message); } finally { b.disabled = false; } }
+
+function iniciar() {
+  if (!(cfg().relays || []).length || !window.crypto || !crypto.subtle) { avisar('Este navegador não consegue abrir a agenda.'); return; }
+  const v = (id) => $(id).value; const horas = (ag().arrivalTimes || []).map((h) => `<option>${esc(h)}</option>`).join('');
+  $('f-hora').innerHTML = `<option value="">Dia todo</option>${horas}`;
+  $('quando').textContent = 'Uso interno';
+  $('criar').addEventListener('click', () => { palavras = generateSeedWords(); mostrarPalavras(); passo('e-palavras'); });
+  $('ja-tenho').addEventListener('click', () => passo('e-digitar'));
+  document.querySelectorAll('.voltar').forEach((b) => b.addEventListener('click', () => { palavras = ''; passo('e-inicio'); }));
+  $('anotei').addEventListener('click', () => {
+    sorteio = [...Array(12).keys()].sort(() => crypto.getRandomValues(new Uint8Array(1))[0] - 128).slice(0, 3).sort((a, b) => a - b);
+    $('conferir').innerHTML = sorteio.map((n) => `<div class="campo"><label for="c-${n}">Palavra número ${n + 1}</label><input class="entrada" id="c-${n}" autocapitalize="none" autocomplete="off" spellcheck="false" required></div>`).join('');
+    passo('e-conferir');
+  });
+  $('e-conferir').addEventListener('submit', (e) => {
+    e.preventDefault(); const p = palavras.split(' ');
+    if (sorteio.every((n) => v(`c-${n}`).trim().toLowerCase() === p[n])) { avisar(''); passo('e-pin'); } else avisar('Alguma palavra não confere. Olhe no papel.');
+  });
+  $('e-digitar').addEventListener('submit', (e) => {
+    e.preventDefault(); const p = v('digitadas').trim().toLowerCase().split(/\s+/).join(' ');
+    if (!validateWords(p)) { avisar('Essas palavras não formam uma chave. Confira a ordem e a escrita.'); return; }
+    palavras = p; $('digitadas').value = ''; avisar(''); passo('e-pin');
+  });
+  $('e-pin').addEventListener('submit', (e) => { e.preventDefault(); ocupar(e.target, async () => {
+    const pin = v('pin1'); if (!/^\d{6,12}$/.test(pin)) throw new Error('Use um PIN de 6 números ou mais.');
+    if (pin !== v('pin2')) throw new Error('Os dois PINs estão diferentes.');
+    await guardarCofre(pin); e.target.reset(); await abrir();
+  }); });
+  $('e-abrir').addEventListener('submit', (e) => { e.preventDefault(); ocupar(e.target, async () => {
+    const x = ler(COFRE); const pin = v('pin'); $('pin').value = '';
+    try { palavras = await destrancar(await chaveDoPin(pin, deB64(x.sal)), x); } catch { throw new Error('PIN incorreto.'); }
+    await abrir();
+  }); });
+  $('esqueci').addEventListener('click', () => passo('e-digitar'));
+  $('atualizar').addEventListener('click', () => { if (sk) sincronizar(); });
+  $('tudo').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-dia]'); if (d) { dia = d.dataset.dia; desenhar(); return; }
+    const b = e.target.closest('[data-acao]'); if (b) agir(b);
+  });
+  $('tudo').addEventListener('submit', (e) => { if (e.target.matches('.ag-mudar')) mudarHorario(e); });
+  ['avisar-zap', 'avisar-nao'].forEach((id) => $(id).addEventListener('click', () => { $('avisar').hidden = true; }));
+  $('marcar').addEventListener('submit', (e) => marcar(e, { dia: v('m-dia'), hora: v('m-hora'), fim: v('m-fim'), tipo: v('m-tipo'), taxi: !!v('m-taxi'), pet: v('m-pet').trim(), tutor: v('m-tutor').trim(), tel: v('m-tel').trim() }));
+  $('fechar').addEventListener('submit', (e) => marcar(e, { dia: v('f-dia'), hora: v('f-hora'), tipo: 'fechado' }));
+  $('copiar-codigo').addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(pub); e.target.textContent = 'Copiado ✓'; } catch { /* o código está na tela */ } });
+  $('ver-palavras').addEventListener('submit', (e) => { e.preventDefault(); ocupar(e.target, async () => {
+    const x = ler(COFRE); const pin = v('pin-ver'); $('pin-ver').value = '';
+    try { await destrancar(await chaveDoPin(pin, deB64(x.sal)), x); } catch { throw new Error('PIN incorreto.'); }
+    $('palavras-ver').innerHTML = palavras.split(' ').map((p) => `<li>${esc(p)}</li>`).join(''); setTimeout(() => { $('palavras-ver').innerHTML = ''; }, 60000);
+  }); });
+  $('testar').addEventListener('click', async (e) => { // grava e lê de volta em cada servidor
+    e.target.disabled = true; $('teste').innerHTML = '';
+    await Promise.all(cfg().relays.map(async (url) => {
+      const ev = finalizeEvent({ kind: N.KIND_DOC, created_at: Math.floor(Date.now() / 1000), tags: [['d', 'focinhos:teste']], content: 'teste' }, sk);
+      const guardou = await publicar([url], ev, { sk }); const leu = guardou && (await buscar([url], [{ kinds: [N.KIND_DOC], authors: [pub], '#d': ['focinhos:teste'], limit: 1 }], { sk })).eventos.length;
+      const cx = guardou ? await publicar([url], N.envelopar({ id: N.novoId(), dia: '2020-01-01', vagas: [{ hora: '14:00' }] }, pub)) : 0;
+      $('teste').insertAdjacentHTML('beforeend', `<li>${guardou && leu && cx ? '✓' : '✗'} ${esc(url.replace('wss://', ''))}${guardou && leu && cx ? '' : ': não serve'}</li>`);
+    }));
+    e.target.disabled = false;
+  });
+  $('sair').addEventListener('click', () => {
+    if (!confirm('Apagar a agenda deste celular? Você só volta com as 12 palavras do papel.')) return;
+    if (A.sujos.length && !confirm('Há mudanças que ainda não foram para os servidores. Se sair agora, elas se perdem. Sair mesmo assim?')) return;
+    clearTimeout(relogioSync); [COFRE, LOCAL].forEach((k) => localStorage.removeItem(k)); location.reload();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && sk) sincronizar(); });
+  setInterval(() => { if (!document.hidden && sk && !ocupada()) sincronizar(); }, 60000);
+  passo(ler(COFRE) ? 'e-abrir' : 'e-inicio');
+}
+if (FA.pronto) iniciar(); else document.addEventListener('fa:pronto', iniciar, { once: true });

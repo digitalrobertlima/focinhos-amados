@@ -15,15 +15,17 @@ window.CONFIG = {
     closedWeekdays: [0],
     arrivalTimes: ["13:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30","18:00"],
     minLeadMinutes: 30,
-    petsAtSameTime: 2,
+    petsAtSameTime: 3,
+    petsComTosa: 2,
     tosasAtSameTime: 1,
     maxDaysAhead: 90,
     closedDates: [],
     seasonal: [],
     askForVideo: true
   },
+  agendaLoja: { ativo: false, chave: "", relays: [], aviso: "", entrada: 0, pix: {}, politica: "" },
   loyalty: { publicKey: null },
-  payments: { pixKey: "", pixKeyType: "", pixHolder: "", depositNote: "", sinalOnline: { ativo: false, servidor: "", valor: 0, politica: "" } },
+  payments: { pixKey: "", pixKeyType: "", pixHolder: "", depositNote: "" },
   waTemplates: {
     agendar: "📅 *AGENDAMENTO* — FOCINHOS AMADOS (BH)\n\n🐾 *Pets*\n{petsLista}\n\n⏰ *Quando*\n{dataPreferida} • Chegada: {janela}\n\n🚕 *Como vem*\n{transporte}\n\n👤 *Tutor*\n{tutorNome} • 📞 {tutorTelefone}{videoNota}"
   }

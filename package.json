@@ -7,7 +7,7 @@
     "preview": "python3 -m http.server 8080",
     "test": "node tools/test-app.js",
     "test:conversas": "node tools/test-conversas.mjs",
-    "test:sinal": "node tools/test-sinal.mjs",
+    "test:agenda": "node tools/test-agenda.mjs",
     "build:dist": "node tools/build-dist.js",
     "set:version": "node tools/set-version.js",
     "scan:unused": "node tools/find-unreferenced.js"

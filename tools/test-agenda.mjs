@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+/* Testes da agenda da loja: regras, criptografia, Pix, servidores e telas. Usa servidores Nostr de teste, neste computador.
+   Uso: npm run test:agenda   (Node 22+; PUPPETEER_EXECUTABLE_PATH se o Chrome não estiver no padrão) */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path';
+import assert from 'node:assert/strict';
+import { WebSocketServer } from 'ws';
+import * as N from '../assets/js/loja-nucleo.mjs';
+import { publicar, buscar } from '../assets/js/loja-rede.mjs';
+import { generateSecretKey, getPublicKey, verifyEvent } from '../assets/js/vendor/nostr.mjs';
+import { privateKeyFromSeedWords, generateSeedWords } from '../assets/js/vendor/nostr-palavras.mjs';
+
+const raiz = path.resolve(import.meta.dirname, '..'); let falhas = 0;
+const caso = async (nome, fn) => { try { await fn(); console.log(`[OK] ${nome}`); } catch (e) { falhas++; console.error(`[FALHOU] ${nome}\n`, e); } };
+
+/* Servidor Nostr mínimo. modo: normal, fora, mudo, recusa, auth (só entrega mensagem privada ao dono) */
+class Relay {
+  constructor(porta) { this.ev = new Map(); this.modo = 'normal'; this.url = `ws://localhost:${porta}`; this.w = new WebSocketServer({ port: porta }); this.w.on('connection', (s) => this.conectar(s)); }
+  conectar(s) {
+    if (this.modo === 'fora') { s.terminate(); return; }
+    let quem = ''; const diz = (...m) => s.send(JSON.stringify(m)); if (this.modo === 'auth') diz('AUTH', 'desafio');
+    s.on('message', (d) => {
+      if (this.modo === 'mudo') return; const [t, a, ...f] = JSON.parse(d);
+      if (t === 'AUTH') { const ok = verifyEvent(a) && a.kind === 22242 && a.tags.some((x) => x[1] === 'desafio'); if (ok) quem = a.pubkey; diz('OK', a.id, ok, ''); }
+      if (t === 'EVENT') {
+        if (this.modo === 'recusa' || !verifyEvent(a)) return diz('OK', a.id, false, 'blocked: não');
+        if (a.kind === 30078) { const d1 = (x) => x.tags.find((y) => y[0] === 'd')[1]; for (const x of this.ev.values()) if (x.kind === 30078 && x.pubkey === a.pubkey && d1(x) === d1(a)) { if (x.created_at >= a.created_at) return diz('OK', a.id, false, 'replaced: tem mais novo'); this.ev.delete(x.id); } }
+        this.ev.set(a.id, a); diz('OK', a.id, true, '');
+      }
+      if (t === 'REQ') {
+        if (this.modo === 'auth' && f.some((x) => x.kinds.includes(1059)) && !quem) return diz('CLOSED', a, 'auth-required: identifique-se');
+        for (const x of this.ev.values()) if (f.some((y) => y.kinds.includes(x.kind) && (!y.authors || y.authors.includes(x.pubkey)) && (!y.since || x.created_at >= y.since) && (!y['#p'] || x.tags.some((z) => z[0] === 'p' && y['#p'].includes(z[1]))) && (!y['#d'] || x.tags.some((z) => z[0] === 'd' && y['#d'].includes(z[1]))))) diz('EVENT', a, x);
+        diz('EOSE', a);
+      }
+    });
+  }
+}
+const R = [7801, 7802, 7803].map((p) => new Relay(p)); const URLS = R.map((r) => r.url);
+const limpar = () => R.forEach((r) => { r.ev.clear(); r.modo = 'normal'; });
+const DIA = (() => { const d = new Date(Date.now() + 9 * 864e5); while (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
+const HOJE = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+const AG = { petsAtSameTime: 3, petsComTosa: 2, tosasAtSameTime: 1 };
+const pedido = (x = {}) => ({ id: N.novoId(), dia: DIA, vagas: [{ hora: '14:00', tosa: false, unha: false, pet: 'Thor' }], tutor: 'Ana', tel: '(31) 98888-7777', taxi: false, texto: 'Pelo curto', pix: 0, codigo: '', ...x });
+
+await caso('vagas: 3 cães por horário, 2 com tosa, 1 tosa', () => {
+  const c = (a, b, q, w) => N.cabe({ caes: a, tosas: b }, { caes: q, tosas: w }, AG);
+  assert.ok(c(2, 0, 1, 0)); assert.ok(!c(3, 0, 1, 0)); assert.ok(c(1, 1, 1, 0)); assert.ok(!c(2, 1, 1, 0)); assert.ok(c(1, 0, 1, 1)); assert.ok(!c(2, 0, 1, 1)); assert.ok(!c(1, 1, 1, 1)); assert.ok(!c(99, 0, 0, 0));
+});
+await caso('vagas publicadas: só quantidades, sem nome; pedido não ocupa; unha não ocupa', () => {
+  const i = (x) => ({ dia: DIA, hora: '14:15', tipo: 'banho', estado: 'confirmado', pet: 'Thor', ...x });
+  const u = N.ocupacao([i(), i({ tipo: 'tosa' }), i({ estado: 'pedido' }), i({ estado: 'pedido', segura: 1, hora: '15:00' }), i({ tipo: 'unha' }), i({ estado: 'cancelado' }), i({ dia: '2020-01-01' }), i({ tipo: 'fechado', hora: '', dia: '2099-01-01' })], HOJE, ['14:00', '14:30']);
+  assert.deepEqual(u, { [DIA]: { '14:00': { caes: 2, tosas: 1 }, '15:00': { caes: 1, tosas: 0 } }, '2099-01-01': { '14:00': { caes: 99, tosas: 0 }, '14:30': { caes: 99, tosas: 0 } } });
+  assert.ok(!/Thor/.test(JSON.stringify(u)));
+});
+await caso('Pix: igual ao exemplo oficial do Banco Central; chave conferida pelo tipo', () => {
+  assert.equal(N.codigoPix({ chave: '123e4567-e12b-12d1-a456-426655440000', nome: 'Fulano de Tal', cidade: 'BRASILIA' }), '00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D');
+  const p = N.codigoPix({ chave: '+5531999999999', nome: 'José Antônio da Conceição Júnior', cidade: 'BELO HORIZONTE', centavos: 3500, codigo: 'FA7K2QX' });
+  assert.match(p, /540535\.00/); assert.match(p, /5925Jose Antonio da Conceicao/); assert.match(p, /62110507FA7K2QX/); assert.equal(N.crc16(p.slice(0, -4)), p.slice(-4));
+  assert.equal(N.chavePix('(31) 99999-9999', 'celular'), '+5531999999999'); assert.equal(N.chavePix('+55 31 99999-9999', 'telefone'), '+5531999999999'); assert.equal(N.chavePix('111.444.777-35', 'CPF'), '11144477735');
+  assert.equal(N.chavePix('31999999999', ''), ''); assert.equal(N.chavePix('3199999', 'celular'), ''); assert.equal(N.chavePix('A@B.com', 'e-mail'), 'a@b.com');
+});
+await caso('pedido: só a loja abre; dado inválido ou chave errada não entra', () => {
+  const sk = generateSecretKey(); const pub = getPublicKey(sk);
+  const e = N.envelopar(pedido({ pix: 3500, codigo: 'FA12345', tutor: 'Ana <b>', vagas: [{ hora: '14:00', pet: 'Thor' }, { hora: '14:00', pet: 'Mel', tosa: true }] }), pub);
+  assert.ok(!/Thor|Ana|98888/.test(JSON.stringify(e))); assert.equal(N.abrirEnvelope(e, generateSecretKey()), null);
+  const { itens } = N.abrirEnvelope(e, sk); assert.deepEqual(itens.map((i) => [i.pet, i.tipo, i.pix, i.entrada, i.estado]), [['Thor', 'banho', 3500, 0, 'pedido'], ['Mel', 'tosa', 0, 0, 'pedido']]); assert.ok(!/[<>]/.test(itens[0].tutor));
+  for (const x of [{ id: 'x' }, { dia: '2027-13-45' }, { dia: 'ontem' }, { vagas: [] }, { vagas: [{ hora: '99:00' }] }, { vagas: Array(7).fill({ hora: '14:00' }) }]) assert.equal(N.abrirEnvelope(N.envelopar({ ...pedido(), ...x }, pub), sk), null, JSON.stringify(x));
+});
+await caso('agenda guardada: só as 12 palavras abrem; dia enorme cabe no limite', async () => {
+  const w = generateSeedWords(); assert.equal(w.split(' ').length, 12); const sk = privateKeyFromSeedWords(w);
+  const itens = Array.from({ length: 60 }, (_, k) => ({ id: `${k}`, dia: DIA, pet: 'Thor', texto: 'á'.repeat(3000) }));
+  const e = await N.docDia(sk, DIA, itens, 1); assert.ok(!JSON.stringify(e.tags).includes(DIA)); assert.ok(e.content.length < 100000);
+  assert.equal(N.abrirDia(e, sk).itens.length, 60); assert.equal(N.abrirDia(e, generateSecretKey()), null);
+  assert.equal(getPublicKey(privateKeyFromSeedWords('leader monkey parrot ring guide accident before fence cannon height naive bean')), '17162c921dc4d2518f9a101db33695df1afb56ab82f5ff3e5da6eec3ca5cd917'); // vetor oficial do NIP-06
+});
+await caso('servidores: caído, mudo, que recusa ou que pede identificação não atrapalham', async () => {
+  limpar(); const sk = generateSecretKey(); const pub = getPublicKey(sk); const e = N.envelopar(pedido(), pub); const f = [{ kinds: [1059], '#p': [pub] }];
+  R[0].modo = 'fora'; R[1].modo = 'auth'; assert.equal(await publicar(URLS, e, { ms: 1500 }), 2);
+  R[2].modo = 'fora'; assert.equal((await buscar(URLS, f, { sk, ms: 1500 })).eventos.length, 1); assert.equal((await buscar(URLS, f, { ms: 1500 })).eventos.length, 0);
+  R[0].modo = 'mudo'; R[1].modo = 'recusa'; assert.equal(await publicar(URLS, e, { ms: 800 }), 0);
+  limpar(); R[0].ev.set('x', { ...e, content: 'trocado' }); assert.equal((await buscar(URLS, f, { sk })).eventos.length, 0); // servidor mentiroso
+});
+
+/* ---------- Telas ---------- */
+const { default: puppeteer } = await import('puppeteer');
+const FOTOS = process.env.FOTOS; const copia = fs.mkdtempSync(path.join(os.tmpdir(), 'fa-'));
+for (const f of ['agendar.html', 'agenda.html', 'agenda.webmanifest', 'index.html', 'config.json', 'sw.js', 'manifest.webmanifest', 'assets']) fs.cpSync(path.join(raiz, f), path.join(copia, f), { recursive: true });
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
+const site = http.createServer((q, r) => {
+  const f = path.join(copia, q.url.split('?')[0]); if (!f.startsWith(copia) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' });
+  if (!q.url.startsWith('/config.json')) return r.end(fs.readFileSync(f));
+  const c = JSON.parse(fs.readFileSync(f)); c.booking.closedDates = []; c.booking.tosaVolta = ''; return r.end(JSON.stringify(c));
+}).listen(0); await new Promise((ok) => site.on('listening', ok)); const BASE = `http://localhost:${site.address().port}`;
+const nav = await puppeteer.launch({ args: ['--no-sandbox'], headless: true });
+async function abrir(ctx) {
+  const c = ctx || await nav.createBrowserContext(); const p = await c.newPage(); p.erros = []; p.avisos = []; p.pedidos = []; p.dialogos = [];
+  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  p.on('pageerror', (e) => p.erros.push(String(e))); p.on('console', (m) => { if (/Content Security Policy/.test(m.text())) p.erros.push(m.text()); }); p.on('dialog', (d) => { p.dialogos.push(d.message()); d.accept(); });
+  await p.setRequestInterception(true);
+  p.on('request', (q) => { const u = q.url(); p.pedidos.push(u); if (u.startsWith('https://ntfy.sh/')) { p.avisos.push(q.postData()); return q.respond({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }); } return u.startsWith(BASE) ? q.continue() : q.abort(); });
+  await p.evaluateOnNewDocument(() => { ServiceWorkerContainer.prototype.register = async () => {}; });
+  p.espera = (id) => p.waitForFunction((x) => window.__faAgendar && window.__faAgendar.tela() === x && document.querySelector(`.wz-tela[data-tela="${x}"]`), { timeout: 12000 }, id);
+  p.clica = (sel, t) => p.evaluate((sel, t) => { const b = [...document.querySelectorAll(`${sel} button`)].filter((x) => x.textContent.includes(t)).pop(); if (!b) throw new Error(`sem botão ${t}`); b.click(); }, sel, t);
+  p.toca = (t) => p.clica('.wz-tela:last-child', t); p.texto = (sel) => p.$eval(sel, (e) => e.innerText); p.foto = async (n) => { if (FOTOS) await p.screenshot({ fullPage: true, path: `${FOTOS}/${n}.png` }); };
+  p.ate = (sel, re) => p.waitForFunction((s, r) => new RegExp(r, 'i').test(document.querySelector(s).innerText), { timeout: 15000 }, sel, re.source);
+  return p;
+}
+async function ateRevisao(p, hora) {
+  await p.evaluateOnNewDocument((dia) => {
+    if (localStorage.getItem('fa:rascunho:v1') || sessionStorage.getItem('ja')) return; sessionStorage.setItem('ja', '1');
+    const pet = { nome: 'Thor', especie: 'Cachorro', porte: 'Médio', pelo: 'Curto', temperamento: 'Manso', servico: 'Banho', extras: [], perfume: 'Suave', acessorio: 'Nenhum', temSaude: false, saude: '', maisUm: false };
+    localStorage.setItem('fa:rascunho:v1', JSON.stringify({ t: Date.now(), pilha: [{ id: 'hora', i: 0 }], S: { pets: [pet], dia, hora: '', vem: '', tutor: { nome: '', tel: '' } } }));
+  }, DIA);
+  await p.goto(`${BASE}/agendar.html`); await p.espera('hora'); await p.click(`[data-hora="${hora}"]`); await p.espera('vem'); await p.toca('Eu levo');
+  await p.espera('tutorNome'); await p.type('#f-tutor', 'Ana'); await p.click('#wz-continuar'); await p.espera('tutorTel'); await p.type('#f-tel', '31988887777'); await p.click('#wz-continuar');
+  await p.espera('revisao'); await p.click('#wz-continuar');
+}
+const zap = (p) => p.$eval('#btn-zap', (a) => decodeURIComponent(a.href));
+const conta = (kind) => R.map((r) => [...r.ev.values()].filter((e) => e.kind === kind).length);
+
+await caso('site desligado: igual ao de hoje, sem nenhum pedido a mais', async () => {
+  limpar(); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('final');
+  assert.ok(!p.pedidos.some((u) => /loja-|nostr|qrcode|ntfy/.test(u))); assert.deepEqual(conta(1059), [0, 0, 0]); assert.ok(!/entrada/i.test(await zap(p))); assert.ok(!(await p.$('.pix'))); assert.deepEqual(p.erros, []);
+});
+const cfgArq = path.join(copia, 'config.json'); const ferramenta = (...a) => execFileSync('node', ['--no-warnings', path.join(raiz, 'tools/agenda-loja.js'), ...a], { env: { ...process.env, RAIZ: copia } });
+// servidores de teste no lugar dos públicos
+for (const f of ['config.json', 'agenda.html']) { let t = fs.readFileSync(path.join(copia, f), 'utf8'); const de = JSON.parse(fs.readFileSync(path.join(raiz, 'config.json'))).agendaLoja.relays; t = f === 'config.json' ? JSON.stringify((() => { const c = JSON.parse(t); c.agendaLoja.relays = URLS; return c; })(), null, 2) : t.replace(de.join(' '), URLS.join(' ')); fs.writeFileSync(path.join(copia, f), t); }
+
+let dona; let ctxDona; let WORDS; let pub;
+await caso('dona, primeira vez: 12 palavras, conferência no papel, PIN; nada fica legível no celular', async () => {
+  limpar(); ctxDona = await nav.createBrowserContext(); dona = await abrir(ctxDona); const p = dona; await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])'); await p.foto('a1-inicio');
+  await p.click('#criar'); WORDS = await p.$$eval('#palavras li', (l) => l.map((x) => x.textContent)); assert.equal(WORDS.length, 12); await p.click('#anotei');
+  for (const e of await p.$$('#conferir input')) await e.type('errada'); await p.click('#e-conferir button'); await p.ate('#aviso', /não confere/);
+  for (const e of await p.$$('#conferir input')) { const n = +(await e.evaluate((x) => x.id.slice(2))); await e.evaluate((x) => { x.value = ''; }); await e.type(WORDS[n]); } await p.click('#e-conferir button');
+  await p.waitForSelector('#e-pin:not([hidden])'); await p.type('#pin1', '1234'); await p.type('#pin2', '1234'); await p.click('#e-pin button'); await p.ate('#aviso', /6 números/);
+  await p.evaluate(() => document.getElementById('e-pin').reset()); await p.type('#pin1', '246810'); await p.type('#pin2', '246810'); await p.click('#e-pin button'); await p.waitForSelector('#tudo:not([hidden])'); await p.ate('#quando', /em dia/);
+  pub = await p.$eval('#meu-codigo', (e) => e.textContent); assert.equal(pub, getPublicKey(privateKeyFromSeedWords(WORDS.join(' '))));
+  const guardado = await p.evaluate(() => JSON.stringify(localStorage)); assert.ok(!WORDS.some((w) => new RegExp(`\\b${w}\\b`).test(guardado)) && !guardado.includes('itens')); assert.deepEqual(p.erros, []);
+  ferramenta('ligar', pub); { const c = JSON.parse(fs.readFileSync(cfgArq)); assert.equal(c.agendaLoja.ativo, true); assert.match(c.agendaLoja.aviso, /^https:\/\/ntfy\.sh\/focinhos-[0-9a-f]{16}$/); }
+});
+await caso('cliente sem Pix: pedido chega na dona, aviso sai sem dado nenhum', async () => {
+  const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('pedido'); assert.ok(!(await p.$('#ped-pix'))); await p.toca('Enviar pedido'); await p.espera('final');
+  assert.deepEqual(conta(1059), [1, 1, 1]); assert.deepEqual(p.avisos, ['Pedido novo no site. Abra a agenda.']); assert.match(await p.texto('.final'), /Pedido enviado![\s\S]*já está com a loja[\s\S]*fora do ar, ligue/); assert.deepEqual(p.erros, []);
+  await dona.click('#atualizar'); await dona.ate('#falta', /Bem Prático: 1[\s\S]*Thor[\s\S]*A confirmar/);
+});
+ferramenta('pix', 'celular', '31 99999-9999', 'MARIA SILVA', '35');
+await caso('cliente com Pix: aviso de entrada antes do botão, pedido vai antes do QR, recarregar não duplica', async () => {
+  const p = await abrir(); await ateRevisao(p, '15:00'); await p.espera('pedido'); await p.foto('b1-escolha');
+  assert.match(await p.texto('.wz-tela:last-child'), /só a entrada, não é o preço do serviço[\s\S]*fechado no fim do serviço[\s\S]*Pagar entrada/);
+  await p.toca('Pagar entrada'); await p.waitForSelector('.ped-qr svg'); await p.foto('b2-pix'); assert.deepEqual(conta(1059), [2, 2, 2]);
+  await p.reload(); await p.espera('pedido'); await p.waitForSelector('.ped-qr svg'); assert.deepEqual(conta(1059), [2, 2, 2]);
+  await p.toca('Já paguei'); await p.espera('final'); await p.foto('b3-final'); assert.match(await zap(p), /Entrada pelo Pix\*\nR\$\s35,00 • código FA.+\n.*não é o valor total/); assert.deepEqual(p.erros, []);
+  await dona.click('#atualizar'); await dona.ate('#falta', /: 2[\s\S]*Conferir Pix no banco: R\$\s35,00 · FA/); await dona.foto('c1-agenda');
+});
+await caso('cliente troca o horário antes de terminar: o pedido antigo sai da lista', async () => {
+  const p = await abrir(); await ateRevisao(p, '16:00'); await p.espera('pedido'); await p.toca('Pagar entrada'); await p.waitForSelector('.ped-qr svg'); await p.toca('Prefiro não pagar'); await p.espera('final');
+  await dona.click('#atualizar'); await dona.ate('#falta', /: 3/); const t = await dona.texto('#falta'); assert.equal(t.match(/16:00/g).length, 1);
+});
+await caso('dona: WhatsApp pronto, Pix conferido, mudar horário, copiar ficha, já passei', async () => {
+  const p = dona; await p.browserContext().overridePermissions(BASE, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']); await p.bringToFront();
+  const z = await p.$eval('#falta .btn-zap', (a) => a.href); assert.ok(z.startsWith('https://wa.me/5531988887777?text=')); assert.match(new URL(z).searchParams.get('text'), /^Oi, Ana! Aqui é da Focinhos Amados 🐾\nÉ sobre o banho de Thor, .+, às 14:00\.$/);
+  await p.clica('#falta', 'O Pix caiu'); assert.match(p.dialogos.pop(), /Não confie em comprovante/); await p.ate('#falta', /Entrada recebida: R\$\s35,00/);
+  await p.clica('#falta .ag-item:first-child', 'Copiar ficha'); await p.ate('#falta', /Copiada/); assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Pet: Thor[\s\S]*Telefone: \(31\) 98888-7777[\s\S]*Curto|curto/);
+  await p.clica('#falta .ag-item:first-child', 'Mudar horário'); await p.$eval('#falta .ag-mudar input[name=hora]', (e) => { e.value = '17:15'; }); await p.clica('#falta .ag-item:first-child .ag-mudar', 'Salvar');
+  await p.waitForSelector('#avisar:not([hidden])'); assert.match(new URL(await p.$eval('#avisar-zap', (a) => a.href)).searchParams.get('text'), /conseguimos .+, às 17:15\. Pode ser\?/); await p.click('#avisar-nao');
+  await p.clica('#falta .ag-item:first-child', 'Já passei'); await p.ate('#falta-t', /: 2$/); await p.ate('#quando', /em dia/);
+  await p.waitForFunction(() => true); await new Promise((ok) => setTimeout(ok, 1500)); const busy = N.lerVagas([...R[0].ev.values()], pub); assert.deepEqual(busy[DIA], { '15:00': { caes: 1, tosas: 0 }, '17:00': { caes: 1, tosas: 0 } });
+  assert.ok(!R.some((r) => /Thor|98888|Ana/.test(JSON.stringify([...r.ev.values()])))); assert.deepEqual(p.erros, []); // nos servidores, nada legível
+});
+await caso('dona marca e fecha; o site esconde o horário para todo mundo', async () => {
+  const p = dona; const poe = (o) => p.evaluate((o) => { for (const [k, v] of Object.entries(o)) document.getElementById(k).value = v; }, o); const envia = (f) => p.evaluate((f) => { document.getElementById(f).closest('details').open = true; document.getElementById(f).requestSubmit(); }, f);
+  for (const x of [['Rex', 'Paula Dias', '18:00', '19:30', 'tosa'], ['Bolt', 'Rita Alves', '18:00', '', 'banho']]) { await poe({ 'm-dia': DIA, 'm-hora': x[2], 'm-fim': x[3], 'm-tipo': x[4], 'm-pet': x[0], 'm-tutor': x[1], 'm-taxi': '1' }); await envia('marcar'); await p.ate('#lista', new RegExp(x[0])); }
+  assert.equal(p.dialogos.length, 0); await poe({ 'm-dia': DIA, 'm-hora': '18:10', 'm-tipo': 'banho', 'm-pet': 'Lola' }); await envia('marcar'); assert.match(p.dialogos.pop(), /já tem: Rex \(banho e tosa\), Bolt \(banho\)/); // ela decide
+  await poe({ 'f-dia': DIA, 'f-hora': '13:30' }); await envia('fechar'); await p.ate('#lista', /fechado/); await new Promise((ok) => setTimeout(ok, 2500)); await p.ate('#quando', /em dia/); await p.foto('c2-dia');
+  const c = await abrir(); await c.goto(`${BASE}/agendar.html?novo=1`); await c.waitForFunction((d) => window.__faAgendar && ((window.CONFIG.booking.busy || {})[d] || {})['18:00'], { timeout: 12000 }, DIA);
+  const h = await c.evaluate((d) => { window.__faAgendar.estado().pets = [{ nome: 'X', servico: 'Banho', extras: [] }]; return window.__faAgendar.horariosDo(d); }, DIA); assert.ok(!h.includes('18:00') && !h.includes('13:30') && h.includes('14:00'));
+});
+await caso('sem internet: abre com PIN, mostra tudo, aceita mudança e envia quando volta', async () => {
+  R.forEach((r) => { r.modo = 'fora'; }); const p = dona; await p.reload(); await p.waitForSelector('#e-abrir:not([hidden])'); await p.type('#pin', '111111'); await p.click('#e-abrir button'); await p.ate('#aviso', /PIN incorreto/);
+  await p.type('#pin', '246810'); await p.click('#e-abrir button'); await p.ate('#aviso', /Sem conexão/); await p.evaluate((d) => document.querySelector(`[data-dia="${d}"]`).click(), DIA); await p.ate('#lista', /PAULA DIAS \(REX\)/);
+  await p.clica('#falta .ag-item:first-child', 'Já passei'); await p.ate('#falta-t', /: \d+$/); const antes = conta(30078)[0]; R.forEach((r) => { r.modo = 'normal'; }); await p.click('#atualizar'); await p.ate('#quando', /em dia/); assert.ok(conta(30078)[0] >= antes); assert.ok(await p.$eval('#aviso', (e) => e.hidden));
+});
+await caso('celular perdido e dois servidores apagados: as 12 palavras trazem tudo de volta e consertam os servidores', async () => {
+  const esperado = await dona.texto('#lista'); R[0].ev.clear(); R[1].ev.clear();
+  const p = await abrir(); await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])'); await p.click('#ja-tenho'); await p.type('#digitadas', WORDS.slice().reverse().join(' ')); await p.click('#e-digitar button');
+  const trocada = await p.$eval('#e-pin', (e) => e.hidden); if (trocada) await p.ate('#aviso', /não formam/); else await p.reload().then(() => p.click('#ja-tenho')); await p.evaluate(() => { document.getElementById('digitadas').value = ''; });
+  await p.type('#digitadas', `  ${WORDS.join('  ').toUpperCase()} `); await p.click('#e-digitar button'); await p.type('#pin1', '135791'); await p.type('#pin2', '135791'); await p.click('#e-pin button'); await p.ate('#quando', /em dia/);
+  await p.evaluate((d) => document.querySelector(`[data-dia="${d}"]`).click(), DIA); await p.ate('#lista', /REX/); assert.equal(await p.texto('#lista'), esperado);
+  assert.ok(R.every((r) => [...r.ev.values()].some((e) => N.abrirDia(e, privateKeyFromSeedWords(WORDS.join(' ')))?.dia === DIA)));
+  // dois celulares ao mesmo tempo: a mudança de um aparece no outro
+  await p.evaluate(() => { window.confirm = () => true; [...document.querySelectorAll('.ag-linha')].find((x) => /BOLT/i.test(x.innerText)).open = true; }); await p.clica('.ag-linha[open]', 'Cancelar'); await new Promise((ok) => setTimeout(ok, 2000)); await dona.click('#atualizar'); await dona.ate('#lista', /BOLT\)?\s*Cancelado/);
+  await p.click('#tudo > details:last-of-type summary'); await p.click('#testar'); await p.waitForFunction(() => document.querySelectorAll('#teste li').length === 3 && !/não serve/.test(document.getElementById('teste').innerText)); assert.deepEqual(p.erros, []);
+});
+await caso('tudo fora do ar: o cliente cai no caminho do WhatsApp de hoje', async () => {
+  R.forEach((r) => { r.modo = 'fora'; }); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('pedido'); await p.toca('Pagar entrada'); await p.ate('.wz-tela:last-child', /Não consegui enviar/);
+  await p.toca('Pedir sem entrada'); await p.espera('final'); assert.match(await p.texto('.final'), /Agora é só confirmar no WhatsApp![\s\S]*Enviar no WhatsApp/); assert.deepEqual(p.avisos, []);
+});
+await caso('site fora do ar de verdade: o aplicativo da dona abre do próprio celular', async () => {
+  R.forEach((r) => { r.modo = 'normal'; }); const c = await nav.createBrowserContext(); const p = await c.newPage(); await p.setViewport({ width: 390, height: 844 });
+  await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])'); await p.click('#ja-tenho'); await p.type('#digitadas', WORDS.join(' ')); await p.click('#e-digitar button'); await p.type('#pin1', '246810'); await p.type('#pin2', '246810'); await p.click('#e-pin button');
+  await p.waitForFunction(() => /Em dia/.test(document.getElementById('quando').textContent), { timeout: 15000 }); await new Promise((ok) => setTimeout(ok, 2500));
+  site.close(); site.closeAllConnections(); R.forEach((r) => { r.modo = 'fora'; });
+  await p.reload(); await p.waitForSelector('#e-abrir:not([hidden])', { timeout: 10000 }); await p.type('#pin', '246810'); await p.click('#e-abrir button'); await p.waitForSelector('#tudo:not([hidden])');
+  await p.evaluate((d) => document.querySelector(`[data-dia="${d}"]`).click(), DIA); assert.match(await p.$eval('#lista', (e) => e.innerText), /REX/i);
+});
+await nav.close(); site.close(); R.forEach((r) => { r.w.clients.forEach((c) => c.terminate()); r.w.close(); }); fs.rmSync(copia, { recursive: true });
+console.log(falhas ? `${falhas} falha(s)` : 'Tudo certo'); process.exit(falhas ? 1 : 0);

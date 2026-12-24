@@ -39,3 +39,9 @@
 .ag-linha .q > b{ font-weight: 700; text-transform: uppercase; }
 .ag-linha .i{ font-size: 1.25rem; white-space: nowrap; }
 .ag-linha .cartao{ box-shadow: none; margin: 0; padding-top: 6px; }
+.ag h3{ font-size: 1.05rem; font-weight: 900; margin: 18px 0 6px; }
+.ag .btn-texto{ display: block; margin: 8px auto 0; }
+.ag-palavras{ display: grid; grid-template-columns: 1fr 1fr; gap: 8px 26px; margin: 14px 0; padding-left: 1.8em; font-size: 1.2rem; font-weight: 800; }
+.ag-codigo{ display: block; overflow-wrap: anywhere; margin: 8px 0; padding: 10px; border-radius: 12px; background: var(--menta); font-size: .85rem; }
+.ag-teste{ list-style: none; padding: 0; margin: 10px 0 0; font-weight: 700; }
+textarea.entrada{ width: 100%; }

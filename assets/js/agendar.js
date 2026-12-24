@@ -37,11 +37,11 @@
   /* ---------------- Regras de horário ---------------- */
   function regras() {
     return Object.assign({
-      closedWeekdays: [0], arrivalTimes: ['13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00'], minLeadMinutes: 30, askForVideo: true, petsAtSameTime: 2, tosasAtSameTime: 1, busy: {}, closedDates: [], maxDaysAhead: 90, seasonal: [],
+      closedWeekdays: [0], arrivalTimes: ['13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00'], minLeadMinutes: 30, askForVideo: true, petsAtSameTime: 3, petsComTosa: 2, tosasAtSameTime: 1, busy: {}, closedDates: [], maxDaysAhead: 90, seasonal: [],
     }, (window.CONFIG && window.CONFIG.booking) || {});
   }
-  /* Capacidade: no máximo `petsAtSameTime` cães por horário e `tosasAtSameTime` tosa por horário.
-     `booking.busy` ({ 'AAAA-MM-DD': { 'HH:MM': { caes, tosas } } }) será alimentado pela agenda do Google;
+  /* Capacidade: até `petsAtSameTime` cães por horário (só `petsComTosa` se houver tosa nele) e `tosasAtSameTime` tosa.
+     `booking.busy` ({ 'AAAA-MM-DD': { 'HH:MM': { caes, tosas } } }) é alimentado pela agenda da loja (agendaLoja);
      sem ele, só valem as regras dentro do próprio agendamento. */
   const temTosa = (p) => p.servico === 'Banho e tosa';
   /* Pausa da tosa: config.json → booking.tosaVolta ('AAAA-MM-DD' = primeiro dia em que a tosa volta).
@@ -75,7 +75,8 @@
       let achou = null;
       for (let k = ini; k < hs.length && !achou; k++) {
         const l = livre(hs[k]);
-        if (l.caes < (Number(r.petsAtSameTime) || 2) && (!temTosa(p) || l.tosas < (Number(r.tosasAtSameTime) || 1))) achou = hs[k];
+        const max = temTosa(p) || l.tosas ? Number(r.petsComTosa) || 2 : Number(r.petsAtSameTime) || 3;
+        if (l.caes < max && (!temTosa(p) || l.tosas < (Number(r.tosasAtSameTime) || 1))) achou = hs[k];
       }
       if (!achou) return null;
       const u = uso[achou] || (uso[achou] = { caes: 0, tosas: 0 });
@@ -139,7 +140,7 @@
   /* ---------------- Telas ----------------
      Cada tela: etapa (0 pet · 1 horário · 2 você), mostrar(i), pronto(i), montar(i, tela) */
   const PET = ['quem', 'nome', 'especie', 'porte', 'pelo', 'temperamento', 'servico', 'tosa', 'extras', 'perfume', 'acessorio', 'saude', 'saudeTxt', 'outroPet'];
-  const POS = ['dia', 'hora', 'vem', 'cep', 'numero', 'tutorNome', 'tutorTel', 'revisao', 'sinal', 'final'];
+  const POS = ['dia', 'hora', 'vem', 'cep', 'numero', 'tutorNome', 'tutorTel', 'revisao', 'pedido', 'final'];
 
   const salvosDisponiveis = (i) => {
     const usados = new Set(S.pets.filter((_, k) => k !== i).map((p) => p.nome.toLowerCase()));
@@ -559,7 +560,7 @@
         };
       },
     },
-    sinal: { etapa: 2, mostrar: () => servicoLigado(), pronto: () => true, montar: montarSinal },
+    pedido: { etapa: 2, mostrar: () => agendaLigada(), pronto: () => true, montar: montarPedido },
     final: { etapa: 3, mostrar: () => true, pronto: () => true, montar: montarFinal },
   };
 
@@ -608,98 +609,82 @@
     };
     const tpl = (window.CONFIG.waTemplates && window.CONFIG.waTemplates.agendar) || '{petsLista}';
     return tpl.replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : '')).replace(/\n{3,}/g, '\n\n').trim()
-      + (S.sinal && S.sinal.pago ? `\n\n💚 *Entrada paga pelo site*\n${reais(S.sinal.valor)} • código ${S.sinal.codigo}\nSei que a entrada não é o valor total: ela é descontada do valor final, fechado no fim do serviço.` : '');
+      + (S.pedido && S.pedido.pix ? `\n\n💚 *Entrada pelo Pix*\n${reais(S.pedido.pix)} • código ${S.pedido.codigo}\nSei que a entrada não é o valor total: ela é descontada do valor final, fechado no fim do serviço.` : '');
   }
 
-  /* ---------------- Sinal por Pix (desligado por padrão: config.json → payments.sinalOnline) ---------------- */
-  const cfgSinal = () => (window.CONFIG && window.CONFIG.payments && window.CONFIG.payments.sinalOnline) || {};
-  const servicoLigado = () => cfgSinal().ativo === true && /^https:\/\//.test(cfgSinal().servidor || ''); // pedidos direto na agenda da loja
-  const sinalLigado = () => servicoLigado() && Number(cfgSinal().valor) >= 1; // e também entrada por Pix
-  const reais = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const modSinal = () => import('./sinal.js');
+  /* ---------------- Pedido direto na agenda da loja (desligado por padrão: config.json → agendaLoja) ----------------
+     Vai criptografado para vários servidores Nostr. Guia: docs/agenda-loja.md */
+  const cfgLoja = () => (window.CONFIG && window.CONFIG.agendaLoja) || {};
+  const agendaLigada = () => cfgLoja().ativo === true && /^[0-9a-f]{64}$/.test(cfgLoja().chave || '') && (cfgLoja().relays || []).length > 0;
+  const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const modLoja = () => import('./pedido-loja.mjs');
   const itensDoPedido = () => { const pl = planoAtual(); return S.pets.map((p, i) => ({ hora: pl[i], tosa: temTosa(p), pet: p.nome.trim(), unha: soUnha(p) })); };
-  const vagasDoSinal = () => itensDoPedido().filter((v) => !v.unha);
-  const dadosDoPedido = (id, vagas) => ({ id, dia: S.dia, vagas, tutor: S.tutor.nome.trim(), tel: S.tutor.tel, taxi: S.vem !== 'loja', texto: mensagemZap() });
   async function carregarVagas() {
-    try { window.CONFIG.booking.busy = await (await modSinal()).vagas(); } catch (_) { /* sem isso, o servidor ainda recusa horário cheio */ }
+    try { window.CONFIG.booking.busy = await (await modLoja()).vagas(); } catch (_) { /* sem isso, a dona resolve na confirmação */ }
   }
   const avisoEntrada = (valor) => `<div class="entrada-aviso"><strong>${valor} é só a entrada, não é o preço do serviço.</strong>
       <span>Ela é descontada do valor final, que é fechado no fim do serviço. O valor muda com o porte, o pelo e o que o pet precisar, como hidratação ou um corte específico. A gente avisa você antes de fazer qualquer extra.</span></div>`;
-  function montarSinal() {
-    const c = cfgSinal(); const valor = reais(c.valor);
-    const comPix = sinalLigado() && S.pets.some((p) => !soUnha(p));
+  function montarPedido() {
+    const c = cfgLoja(); const centavos = Math.round(Number(c.entrada) * 100) || 0;
+    const comPix = centavos >= 100 && !!(c.pix && c.pix.chave) && S.pets.some((p) => !soUnha(p));
     return {
       fig: 'calendario',
       pergunta: comPix ? 'Quer prioridade nesse horário?' : 'Posso enviar seu pedido?',
       dica: `${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}`,
-      corpo: `${comPix ? avisoEntrada(valor) : ''}
-        <div class="opcoes" role="group" id="sinal-opcoes">
-          ${comPix ? `<button type="button" class="opcao linha" id="sinal-pix"><span>Pagar entrada de ${valor} no Pix<small>Você tem prioridade nesse horário</small></span></button>` : ''}
-          <button type="button" class="opcao linha" id="sinal-sem"><span>${comPix ? 'Pedir sem entrada' : 'Enviar pedido'}<small>A loja confirma o horário com você</small></span></button>
+      corpo: `${comPix ? avisoEntrada(reais(centavos)) : ''}
+        <div class="opcoes" role="group" id="ped-opcoes">
+          ${comPix ? `<button type="button" class="opcao linha" id="ped-pix"><span>Pagar entrada de ${reais(centavos)} no Pix<small>Você tem prioridade nesse horário</small></span></button>` : ''}
+          <button type="button" class="opcao linha" id="ped-sem"><span>${comPix ? 'Pedir sem entrada' : 'Enviar pedido'}<small>A loja confirma o horário com você</small></span></button>
         </div>
-        <div id="sinal-area" aria-live="polite"></div>
-        <p class="wz-dica pequeno">${esc(c.politica || '')} Suas respostas vão para a agenda da loja.</p>`,
+        <div id="ped-area" aria-live="polite"></div>
+        <p class="wz-dica pequeno">${esc(c.politica || '')} Suas respostas vão criptografadas: só a loja consegue ler.</p>`,
       ligar(tela) {
-        const area = tela.querySelector('#sinal-area'); const opcoes = tela.querySelector('#sinal-opcoes');
+        const area = tela.querySelector('#ped-area'); const opcoes = tela.querySelector('#ped-opcoes');
         const assinatura = JSON.stringify([S.dia, itensDoPedido()]);
-        const aqui = () => tela.isConnected && atual().id === 'sinal';
-        const erro = (msg) => { opcoes.hidden = false; area.innerHTML = `<p class="vazio">${esc(msg)}</p>`; };
-        const receber = (d) => {
-          if (!aqui()) return true;
-          if (d.situacao === 'pago') { S.sinal = { id: d.id, codigo: d.codigo, valor: d.valor, pago: true }; finalizar(); return true; }
-          if (d.situacao !== 'aguardando') { S.sinal = null; erro('Esse Pix venceu. Você pode gerar outro ou pedir sem entrada.'); return true; }
-          return false;
+        const aqui = () => tela.isConnected && atual().id === 'pedido';
+        /* Manda antes de mostrar o Pix: se a pessoa pagar e sumir, a loja já tem a ficha. */
+        const mandar = async (loja, pix) => {
+          const novo = { id: loja.novoId(), codigo: pix ? loja.sortearCodigo() : '', pix, assinatura };
+          await loja.enviar({
+            id: novo.id, dia: S.dia, vagas: itensDoPedido(), tutor: S.tutor.nome.trim(), tel: S.tutor.tel, taxi: S.vem !== 'loja',
+            texto: mensagemZap(), pix, codigo: novo.codigo, substitui: S.enviados || [],
+          });
+          S.enviados = [...(S.enviados || []), novo.id].slice(-5); S.pedido = novo; salvarRascunho();
         };
-        const vigiar = async (sinal, id) => {
-          while (aqui()) {
-            await new Promise((ok) => setTimeout(ok, 4000));
-            if (!aqui() || document.hidden) continue;
-            try { if (receber(await sinal.consultar(id))) return; } catch (_) { /* sem internet: tenta de novo */ }
-          }
-        };
-        const abrir = async (retomar) => {
-          opcoes.hidden = true;
-          area.innerHTML = '<p class="wz-dica">Gerando seu Pix…</p>';
+        const pagar = async () => {
+          opcoes.hidden = true; area.innerHTML = '<p class="wz-dica">Enviando seu pedido…</p>';
           try {
-            const sinal = await modSinal();
-            if (!retomar) { S.sinal = { id: sinal.novoId(), assinatura }; salvarRascunho(); }
-            const d = retomar ? await sinal.consultar(S.sinal.id) : await sinal.criar(dadosDoPedido(S.sinal.id, vagasDoSinal()));
-            if (receber(d)) return;
-            area.innerHTML = `<div class="pix"><div class="sinal-qr" role="img" aria-label="QR Code do Pix">${sinal.qr(d.copia)}</div>
-              <strong>Entrada: ${reais(d.valor)}</strong><button type="button" class="btn btn-principal" id="sinal-copiar">Copiar código Pix</button>
-              <span class="pequeno muted">Pague até ${new Date(d.expiraEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} e volte para cá. A confirmação é automática.</span></div>
-              <p><button type="button" class="btn-texto" id="sinal-desistir">Prefiro pedir sem entrada</button></p>`;
-            area.querySelector('#sinal-copiar').addEventListener('click', async (e) => {
-              try { await navigator.clipboard.writeText(d.copia); e.target.textContent = 'Código copiado ✓'; }
-              catch (_) { e.target.insertAdjacentHTML('afterend', `<code>${esc(d.copia)}</code>`); e.target.disabled = true; }
+            const loja = await modLoja();
+            if (!S.pedido) await mandar(loja, centavos);
+            if (!aqui()) return;
+            const x = loja.pix(S.pedido.pix, S.pedido.codigo);
+            area.innerHTML = `<div class="pix"><div class="ped-qr" role="img" aria-label="QR Code do Pix">${x.qr}</div>
+              <strong>Entrada: ${reais(S.pedido.pix)}</strong><button type="button" class="btn btn-principal" id="ped-copiar">Copiar código Pix</button>
+              <span class="pequeno muted">Seu pedido já foi enviado. Pague no aplicativo do banco e confira o nome de quem recebe: ${esc(c.pix.nome || '')}. A loja confere o Pix e confirma com você.</span></div>
+              <p><button type="button" class="btn btn-claro btn-largo" id="ped-feito">Já paguei</button></p>
+              <p><button type="button" class="btn-texto" id="ped-desistir">Prefiro não pagar entrada</button></p>`;
+            area.querySelector('#ped-copiar').addEventListener('click', async (e) => {
+              try { await navigator.clipboard.writeText(x.copia); e.target.textContent = 'Código copiado ✓'; }
+              catch (_) { e.target.insertAdjacentHTML('afterend', `<code>${esc(x.copia)}</code>`); e.target.disabled = true; }
               FA.vibrar(15);
             });
-            area.querySelector('#sinal-desistir').addEventListener('click', semSinal);
-            vigiar(sinal, d.id);
-          } catch (e) {
+            area.querySelector('#ped-feito').addEventListener('click', finalizar);
+            area.querySelector('#ped-desistir').addEventListener('click', semPix);
+          } catch (_) {
             if (!aqui()) return;
-            if (!retomar || e.status === 404) S.sinal = null;
-            erro(`${e.status ? e.message : 'Sem conexão com o Pix.'} Você pode pedir sem entrada.`);
+            opcoes.hidden = false; area.innerHTML = '<p class="vazio">Não consegui enviar agora. Tente de novo ou toque em “Pedir sem entrada”.</p>';
           }
         };
-        const semSinal = async () => {
-          S.sinal = null; opcoes.hidden = true; area.innerHTML = '<p class="wz-dica">Enviando seu pedido…</p>';
-          try {
-            const sinal = await modSinal();
-            if (!S.pedidoId || S.pedidoDe !== assinatura) { S.pedidoId = sinal.novoId(); S.pedidoDe = assinatura; salvarRascunho(); }
-            await sinal.pedirHorario(dadosDoPedido(S.pedidoId, itensDoPedido()));
-            S.pedido = true;
-          } catch (e) {
-            if (!aqui()) return;
-            if (e.status === 409) { erro(e.message); return; }
-            S.pedido = false; // serviço fora do ar: segue pelo WhatsApp, como sempre
-          }
+        const semPix = async () => {
+          opcoes.hidden = true; area.innerHTML = '<p class="wz-dica">Enviando seu pedido…</p>';
+          try { if (!S.pedido || S.pedido.pix) await mandar(await modLoja(), 0); }
+          catch (_) { S.pedido = null; } // tudo fora do ar: segue pelo WhatsApp, como sempre
           if (aqui()) finalizar();
         };
-        const btPix = tela.querySelector('#sinal-pix'); if (btPix) btPix.addEventListener('click', () => abrir(!!S.sinal));
-        tela.querySelector('#sinal-sem').addEventListener('click', semSinal);
-        if (S.sinal && S.sinal.assinatura !== assinatura) S.sinal = null; // mudou dia, horário ou pets
-        if (S.sinal) abrir(true); // voltou do banco ou recarregou a página
+        const bt = tela.querySelector('#ped-pix'); if (bt) bt.addEventListener('click', pagar);
+        tela.querySelector('#ped-sem').addEventListener('click', semPix);
+        if (S.pedido && S.pedido.assinatura !== assinatura) S.pedido = null; // mudou dia, horário ou pets: vai um pedido novo no lugar
+        if (S.pedido && S.pedido.pix) pagar(); // voltou do banco ou recarregou a página
       },
     };
   }
@@ -707,25 +692,25 @@
   /* ---------------- Tela final (o "uau") ---------------- */
   function montarFinal() {
     const pay = (window.CONFIG && window.CONFIG.payments) || {};
-    const pago = S.sinal && S.sinal.pago ? S.sinal : null;
-    const naAgenda = !!pago || !!S.pedido; // a loja já recebeu tudo; o WhatsApp vira opcional
+    const pago = S.pedido && S.pedido.pix ? S.pedido : null;
+    const naAgenda = !!S.pedido; // a loja já recebeu tudo; o WhatsApp vira opcional
     const fixo = ((window.CONFIG.business || {}).phones || {}).landline || '';
-    const chave = servicoLigado() ? '' : String(pay.pixKey || '').trim();
+    const chave = agendaLigada() ? '' : String(pay.pixKey || '').trim();
     const quem = S.pets.map((p) => esc(p.nome)).join(' e ');
     const fig = figPet(0);
     return {
       semTopo: true,
       corpo: `<div class="final">
         <div class="palco" aria-hidden="true"><div class="objeto cachorro">${D(fig)}</div></div>
-        <h1 class="wz-pergunta" tabindex="-1">${pago ? 'Entrada recebida!' : naAgenda ? 'Pedido recebido!' : 'Agora é só confirmar no WhatsApp!'}</h1>
+        <h1 class="wz-pergunta" tabindex="-1">${naAgenda ? 'Pedido enviado!' : 'Agora é só confirmar no WhatsApp!'}</h1>
         <span class="quando">${quem} · ${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}</span>
-        ${pago ? `<p class="pix" id="sinal-pago"><strong>${reais(pago.valor)} • você tem prioridade</strong><span class="pequeno">A loja confere a agenda e confirma com você. A entrada será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
+        ${pago ? `<p class="pix" id="pedido-pago"><strong>Entrada de ${reais(pago.pix)} • você tem prioridade</strong><span class="pequeno">A loja confere o Pix e a agenda e confirma com você. A entrada será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
         ${naAgenda && !pago ? '<p class="pix" id="pedido-ok"><strong>Sua ficha já está com a loja</strong><span class="pequeno">O horário vale depois que a gente confirmar com você.</span></p>' : ''}
         <ol class="passos">
           <li id="passo-zap">${naAgenda ? `<h3>Fale com a gente, se quiser</h3><p>A loja já recebeu sua ficha. O WhatsApp serve para mandar o vídeo e tirar dúvidas.${fixo ? ` Se ele estiver fora do ar, ligue: <a href="tel:${esc(fixo.replace(/[^+\d]/g, ''))}">${esc(fixo)}</a>.` : ''}</p>` : '<h3>Envie a ficha no WhatsApp</h3><p>Ela já vai prontinha. É só tocar em enviar.</p>'}
             <a class="btn btn-zap" id="btn-zap" href="${esc(FA.linkZap(mensagemZap()))}" target="_blank" rel="noopener">${naAgenda ? 'Abrir o WhatsApp' : 'Enviar no WhatsApp'}</a>
             ${FA.ehIOS() ? `<p id="zap-plano-b" hidden><a class="btn-texto" id="btn-zap-app" href="${esc(FA.linkZapApp(FA.linkZap(mensagemZap())))}">O WhatsApp não abriu? Toque aqui</a></p>` : ''}</li>
-          ${!pedeVideo() ? '' : `<li><h3>Mande um vídeo ${S.pets.length > 1 ? 'dos pets' : (ehGato(0) ? 'da ' : 'do ') + quem}</h3><p>Pelo menos 1 minuto, mostrando o pelo de perto e o jeitinho no dia a dia. Com ele a gente vê o tempo de banho e passa ${sinalLigado() ? 'uma previsão do valor' : 'o valor certinho'}.</p></li>`}
+          ${!pedeVideo() ? '' : `<li><h3>Mande um vídeo ${S.pets.length > 1 ? 'dos pets' : (ehGato(0) ? 'da ' : 'do ') + quem}</h3><p>Pelo menos 1 minuto, mostrando o pelo de perto e o jeitinho no dia a dia. Com ele a gente vê o tempo de banho e passa ${agendaLigada() ? 'uma previsão do valor' : 'o valor certinho'}.</p></li>`}
           ${chave ? `<li><h3>Garanta o horário com o sinal</h3><p>${esc(pay.depositNote || 'O sinal é descontado do valor final.')}</p>
             <div class="pix"><span class="pequeno muted">Chave Pix${pay.pixKeyType ? ' (' + esc(pay.pixKeyType) + ')' : ''}${pay.pixHolder ? ' · ' + esc(pay.pixHolder) : ''}</span>
             <code id="pix-chave">${esc(chave)}</code><button type="button" class="btn btn-claro" id="btn-pix">Copiar chave Pix</button></div></li>` : ''}
@@ -781,7 +766,7 @@
   function avancar() {
     const a = atual(); const t = TELAS[a.id];
     if (!t.pronto(a.i)) { avisar(); return; }
-    if (a.id === 'revisao' && !TELAS.sinal.mostrar()) { finalizar(); return; }
+    if (a.id === 'revisao' && !TELAS.pedido.mostrar()) { finalizar(); return; }
     let prox = seguinte(a);
     // Editando pela revisão: pula as telas que já estão respondidas
     while (editando && prox && prox.id !== 'revisao' && TELAS[prox.id].pronto(prox.i)) prox = seguinte(prox);
@@ -923,7 +908,7 @@
   function finalizar() {
     const tutor = { nome: S.tutor.nome.trim(), tel: S.tutor.tel };
     FA.perfil.salvar(tutor, S.pets);
-    FA.agenda.adicionar({ id: criadoEm = Date.now(), dia: S.dia, hora: S.hora, pets: S.pets.map((p) => p.nome), vem: S.vem, criado: criadoEm, enviado: !!(S.pedido || (S.sinal && S.sinal.pago)) });
+    FA.agenda.adicionar({ id: criadoEm = Date.now(), dia: S.dia, hora: S.hora, pets: S.pets.map((p) => p.nome), vem: S.vem, criado: criadoEm, enviado: !!S.pedido });
     apagarRascunho();
     ir({ id: 'final', i: 0 }, 'frente');
   }
@@ -953,7 +938,7 @@
     } else if (rasc && rascunhoValido(rasc, perfil)) {
       S = Object.assign(S, rasc.S); S.pets = S.pets.map((p) => Object.assign(novoPet(), p));
       if (perfil.tutor) S.tutor = Object.assign({ nome: '', tel: '' }, perfil.tutor, { nome: S.tutor.nome || perfil.tutor.nome, tel: S.tutor.tel || perfil.tutor.tel });
-      pilha = rasc.pilha.filter((p) => TELAS[p.id] && p.id !== 'final' && (p.id !== 'sinal' || servicoLigado()));
+      pilha = rasc.pilha.filter((p) => TELAS[p.id] && p.id !== 'final' && (p.id !== 'pedido' || agendaLigada()));
       if (!pilha.length) pilha = [primeiraPet(0)];
       continuando = true;
     } else {
@@ -961,7 +946,7 @@
       pilha = [primeiraPet(0)];
     }
     try { history.replaceState({ fa: 1 }, ''); for (let k = 1; k < pilha.length; k++) history.pushState({ fa: k + 1 }, ''); } catch (_) { /* ok */ }
-    if (servicoLigado()) carregarVagas();
+    if (agendaLigada()) carregarVagas();
     desenhar('frente');
     avisoContinuar();
   }

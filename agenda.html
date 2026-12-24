@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://relay.primal.net wss://nos.lol wss://relay.nos.social wss://relay.snort.social wss://nostr.data.haus; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
   <meta name="referrer" content="no-referrer">
   <title>Agenda da loja • Focinhos Amados</title>
   <meta name="robots" content="noindex,nofollow,noarchive">
@@ -25,12 +25,32 @@
     <div class="cartao" id="avisar" role="status" hidden><p id="avisar-t"></p><div class="ag-acoes"><a class="btn btn-zap" id="avisar-zap" target="_blank" rel="noopener">Avisar no WhatsApp</a><button type="button" class="btn btn-claro" id="avisar-nao">Agora não</button></div></div>
     <p class="vazio" id="aviso" role="status" hidden></p>
 
-    <form class="cartao" id="entrar" hidden>
-      <h1>Primeira vez neste celular</h1>
-      <p class="muted">Cole o código da loja. Ele fica guardado só neste aparelho.</p>
-      <div class="campo"><label for="codigo">Código da loja</label><input id="codigo" class="entrada" type="password" autocomplete="off" required></div>
-      <button class="btn btn-principal btn-largo">Entrar</button>
-    </form>
+    <div id="entrada" hidden>
+      <form class="cartao" id="e-abrir"><h1>Agenda da loja</h1>
+        <div class="campo"><label for="pin">PIN</label><input id="pin" class="entrada" type="password" inputmode="numeric" autocomplete="off" required></div>
+        <button class="btn btn-principal btn-largo">Abrir</button>
+        <button type="button" class="btn-texto" id="esqueci">Esqueci o PIN: usar as 12 palavras</button></form>
+      <div class="cartao" id="e-inicio"><h1>Primeira vez neste celular</h1>
+        <p class="muted">A agenda é aberta por 12 palavras, como uma carteira. Ninguém consegue recuperá-las por você.</p>
+        <button type="button" class="btn btn-principal btn-largo" id="criar">Criar a agenda da loja</button>
+        <button type="button" class="btn btn-claro btn-largo" id="ja-tenho" style="margin-top:10px">Já tenho as 12 palavras</button></div>
+      <div class="cartao" id="e-palavras"><h1>Anote no papel</h1>
+        <p class="muted">Na ordem, com letra clara. Estas palavras são novas e servem só para a agenda. <b>Nunca use aqui as palavras de uma carteira de Bitcoin.</b></p>
+        <ol class="ag-palavras" id="palavras"></ol>
+        <button type="button" class="btn btn-principal btn-largo" id="anotei">Já anotei</button>
+        <button type="button" class="btn-texto voltar">Voltar</button></div>
+      <form class="cartao" id="e-conferir"><h1>Confira com o papel</h1><div id="conferir"></div>
+        <button class="btn btn-principal btn-largo">Conferir</button></form>
+      <form class="cartao" id="e-digitar"><h1>Digite as 12 palavras</h1>
+        <p class="muted">Só as da agenda, com espaço entre elas. Nunca as de uma carteira de Bitcoin.</p>
+        <div class="campo"><label for="digitadas">Palavras</label><textarea id="digitadas" class="entrada" rows="4" autocapitalize="none" autocomplete="off" spellcheck="false" required></textarea></div>
+        <button class="btn btn-principal btn-largo">Continuar</button><button type="button" class="btn-texto voltar">Voltar</button></form>
+      <form class="cartao" id="e-pin"><h1>Crie um PIN</h1>
+        <p class="muted">Ele tranca a agenda neste celular. Use 6 números ou mais, diferentes da senha do banco.</p>
+        <div class="campo"><label for="pin1">PIN</label><input id="pin1" class="entrada" type="password" inputmode="numeric" autocomplete="off" required></div>
+        <div class="campo"><label for="pin2">Repita o PIN</label><input id="pin2" class="entrada" type="password" inputmode="numeric" autocomplete="off" required></div>
+        <button class="btn btn-principal btn-largo">Entrar</button></form>
+    </div>
 
     <div id="tudo" hidden>
       <section id="falta" hidden aria-labelledby="falta-t">
@@ -61,11 +81,19 @@
           <div class="campo"><label for="f-hora">Hora</label><select id="f-hora" class="entrada"></select></div></div>
           <button class="btn btn-claro btn-largo">Fechar</button>
         </form></details>
-      <button type="button" class="btn-texto" id="sair">Sair deste celular</button>
+      <details class="cartao"><summary>Ajustes e segurança</summary>
+        <p class="muted pequeno">Código público da loja. Pode mostrar: ele só serve para o site saber a quem mandar os pedidos.</p>
+        <code class="ag-codigo" id="meu-codigo"></code>
+        <button type="button" class="btn btn-claro btn-largo" id="copiar-codigo">Copiar código público</button>
+        <h3>Servidores</h3><button type="button" class="btn btn-claro btn-largo" id="testar">Testar os servidores</button><ul class="ag-teste" id="teste"></ul>
+        <form id="ver-palavras"><h3>Ver as 12 palavras</h3><div class="campo"><label for="pin-ver">PIN</label><input id="pin-ver" class="entrada" type="password" inputmode="numeric" autocomplete="off" required></div>
+          <button class="btn btn-claro btn-largo">Mostrar por 1 minuto</button><ol class="ag-palavras" id="palavras-ver"></ol></form>
+      </details>
+      <button type="button" class="btn-texto" id="sair">Apagar deste celular</button>
     </div>
   </main>
   <script src="assets/js/config.js?v=0.4.11" defer></script>
   <script src="assets/js/core.js?v=0.4.11" defer></script>
-  <script src="assets/js/agenda-loja.js?v=0.4.11" defer></script>
+  <script type="module" src="assets/js/agenda-loja.js?v=0.4.11"></script>
 </body>
 </html>

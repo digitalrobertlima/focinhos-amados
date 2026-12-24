@@ -9,4 +9,4 @@ Guia rápido para entender, desenvolver e publicar o projeto.
 - Templates de WhatsApp: ./whatsapp-templates.md
 - Geolocalização e Privacidade: ./geolocation.md
 - Acessibilidade: ./accessibility.md
-- Sinal por Pix (desligado): ./pix-sinal.md
+- Agenda da loja, independente (desligada): ./agenda-loja.md

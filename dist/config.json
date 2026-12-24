@@ -26,7 +26,7 @@
     "bg": "#FFFCFE"
   },
   "booking": {
-    "_comment": "Regras do agendamento. Horários de CHEGADA do pet; o último é 18:00; no máximo 2 cães e 1 tosa por horário.",
+    "_comment": "Regras do agendamento. Horários de CHEGADA do pet; o último é 18:00; até 3 cães por horário, ou 2 se houver tosa (no máximo 1 tosa).",
     "closedWeekdays": [
       0
     ],
@@ -43,7 +43,8 @@
       "18:00"
     ],
     "minLeadMinutes": 30,
-    "petsAtSameTime": 2,
+    "petsAtSameTime": 3,
+    "petsComTosa": 2,
     "tosasAtSameTime": 1,
     "maxDaysAhead": 90,
     "closedDates": ["2026-12-25", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"],
@@ -75,14 +76,24 @@
     "pixKey": "",
     "pixKeyType": "",
     "pixHolder": "",
-    "depositNote": "Ele é descontado do valor final, que a gente passa no WhatsApp depois de ver o vídeo.",
-    "_sinalOnline": "Pix automático para reservar o horário. É este interruptor que liga e desliga tudo. Use: node tools/sinal.js. Guia: docs/pix-sinal.md",
-    "sinalOnline": {
-      "ativo": false,
-      "servidor": "",
-      "valor": 35,
-      "politica": "Se o horário já estiver ocupado, a gente combina outro ou devolve a entrada."
-    }
+    "depositNote": "Ele é descontado do valor final, que a gente passa no WhatsApp depois de ver o vídeo."
+  },
+  "agendaLoja": {
+    "_comment": "Agenda própria da loja (rede Nostr), sem conta em lugar nenhum. É este interruptor que liga e desliga. Use: node tools/agenda-loja.js. Guia: docs/agenda-loja.md",
+    "ativo": false,
+    "chave": "",
+    "relays": [
+      "wss://relay.primal.net",
+      "wss://nos.lol",
+      "wss://relay.nos.social",
+      "wss://relay.snort.social",
+      "wss://nostr.data.haus"
+    ],
+    "aviso": "",
+    "entrada": 35,
+    "_pix": "Entrada por Pix direto na conta da loja. Tipo: celular, CPF, CNPJ, e-mail ou aleatória. Sem chave = só pedidos, sem Pix.",
+    "pix": { "chave": "", "tipo": "", "nome": "" },
+    "politica": "Se o horário já estiver ocupado, a gente combina outro ou devolve a entrada."
   },
   "appVersion": "v0.4.11",
   "waTemplates": {

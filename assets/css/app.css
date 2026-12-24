@@ -297,14 +297,14 @@ textarea.entrada{ min-height: 120px; font-size: 1.1rem; font-weight: 600; resize
 .passos p{ color: var(--suave); margin-top: 4px; }
 .passos .btn{ margin-top: 12px; width: 100%; }
 .pix{ margin-top: 12px; display: grid; gap: 10px; padding: 14px; border-radius: 16px; border: 2px dashed var(--verde); background: var(--menta); }
-/* Sinal por Pix */
-#sinal-opcoes[hidden]{ display: none; }
-#sinal-area .pix strong{ font-size: 1.15rem; }
+/* Pedido direto na agenda e entrada por Pix */
+#ped-opcoes[hidden]{ display: none; }
+#ped-area .pix strong{ font-size: 1.15rem; }
 .entrada-aviso{ display: grid; gap: 6px; margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: #fff7e0; color: #5a3f00; text-align: left; }
 .entrada-aviso strong{ font-size: 1.08rem; }
-#sinal-area .pix{ text-align: center; }
-.sinal-qr{ width: min(220px, 70vw); margin: 0 auto; padding: 8px; background: #fff; border-radius: 14px; }
-.sinal-qr svg{ display: block; width: 100%; height: auto; }
+#ped-area .pix{ text-align: center; }
+.ped-qr{ width: min(220px, 70vw); margin: 0 auto; padding: 8px; background: #fff; border-radius: 14px; }
+.ped-qr svg{ display: block; width: 100%; height: auto; }
 .pix code{ font-size: 1.12rem; font-weight: 900; word-break: break-all; font-family: ui-monospace, Menlo, Consolas, monospace; }
 .confete{ position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
 

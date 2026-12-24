@@ -1,9 +1,9 @@
 ## 0.4.11
-- Sinal por Pix automático (Mercado Pago), **desligado**: `config.json` → `payments.sinalOnline.ativo`. Desligado, nada muda no agendamento e o site não faz nenhum pedido a mais.
-- Ligado, todo pedido cai na agenda da loja com a ficha completa, sem depender do WhatsApp. O cliente escolhe entre ter prioridade com o Pix ou pedir sem entrada (`A CONFIRMAR`). O sinal tem valor fixo. Na tela ele se chama "entrada", com aviso de que não é o preço do serviço e de que o valor final é fechado no fim.
-- Nova página `agenda.html`: o aplicativo da dona. Mostra os pedidos do site, abre o WhatsApp do cliente com a mensagem começada, muda o horário, copia a ficha para o Bem Prático, marca por telefone e fecha horários. Abre com a última cópia mesmo sem internet.
-- A agenda é nossa; o Google Agenda recebe só uma cópia opcional. O Pix dá prioridade, não horário garantido. Serviço fora do ar = caminho do WhatsApp, como hoje.
-- Serviço do Pix na pasta `pix-sinal/` (Cloudflare Worker, fora do `dist/`). Guia em `docs/pix-sinal.md`.
+- Agenda própria da loja, **desligada**: `config.json` → `agendaLoja.ativo`. Desligada, o agendamento não muda e o site não faz nenhum pedido a mais. Guia em `docs/agenda-loja.md`.
+- Sem conta em lugar nenhum: os pedidos vão criptografados para vários servidores Nostr. Só a loja abre.
+- Nova página `agenda.html`, o aplicativo da dona: 12 palavras e PIN, WhatsApp do cliente com a mensagem começada, mudar horário, copiar a ficha para o Bem Prático, marcar e fechar. Funciona sem internet.
+- Entrada por Pix direto na chave da loja, com aviso de que não é o preço do serviço. A dona confere no banco.
+- Vagas: até 3 cães por horário, ou 2 se houver tosa (`booking.petsAtSameTime` e `booking.petsComTosa`). **Esta regra vale já ao publicar**, para quem agenda vários pets juntos.
 
 ## 0.4.10
 - Tosa pausada até 04/01/2027: quem escolhe "Banho e tosa" só vê dias a partir de 4 de janeiro, com o aviso na tela. Banho e corte de unha continuam normais. Regra nova em `config.json` → `booking.tosaVolta`; ela se desliga sozinha na data.

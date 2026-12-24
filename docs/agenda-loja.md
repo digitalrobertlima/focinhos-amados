@@ -1,0 +1,105 @@
+# Agenda da loja: independente, sem conta em lugar nenhum (desligada)
+
+Proposta de transição. Enquanto `agendaLoja.ativo` for `false` no `config.json`, o agendamento funciona como hoje e não faz nenhum pedido a mais.
+
+## O fluxo
+
+**Site → nossa agenda (aplicativo da dona) → Bem Prático.**
+
+1. O cliente responde às perguntas de sempre. No fim, escolhe **pagar a entrada no Pix** (tem prioridade) ou **pedir sem entrada**.
+2. O pedido é criptografado no celular dele e vai para cinco servidores da rede Nostr. Só a loja abre.
+3. De manhã, a dona abre `agenda.html` e vê "Falta passar para o Bem Prático". Combina pelo **WhatsApp**, usa **Mudar horário** se precisar, **copia a ficha**, marca no Bem Prático e toca em **Já passei**.
+4. O horário confirmado some do site.
+
+O lançamento no Bem Prático é manual de propósito: é ali que a loja confere os detalhes, como a foto do pet (sem foto = primeira vez). Ele ainda não tem API; segundo o Robert, uma versão futura terá.
+
+**Vagas:** até 3 cães por horário, ou 2 quando há tosa, no máximo 1 tosa. Pedido sem confirmação não segura vaga. Um horário proposto pela dona segura.
+
+**Entrada:** o cliente lê, antes do botão, que o valor é só a entrada, descontada do valor final, que é fechado no fim do serviço. O Pix cai direto na conta da loja. **A dona confere no aplicativo do banco** e toca em "O Pix caiu". Comprovante enviado pelo cliente não vale como prova.
+
+## As 12 palavras
+
+- São a chave da agenda, no mesmo padrão das carteiras (BIP-39). São **novas**: nunca use as de uma carteira de Bitcoin.
+- Ficam no papel, em dois lugares. No celular, ficam trancadas por um PIN.
+- Celular perdido: em outro aparelho, digite as 12 palavras e a agenda volta.
+- Palavras perdidas **e** celular perdido: ninguém recupera.
+- Palavras vazadas: quem as tiver lê a agenda, inclusive os pedidos antigos. É preciso criar outra e trocar o código público no site.
+
+## Se alguma coisa cair
+
+| Caiu | O que acontece |
+|---|---|
+| WhatsApp | Os pedidos continuam chegando. A tela do cliente mostra o telefone |
+| Até três dos cinco servidores | Nada muda. Quando voltam vazios, o aplicativo devolve os dados |
+| Todos os servidores | O site volta ao caminho de hoje, pelo WhatsApp. O aplicativo funciona e envia depois |
+| Internet da loja, ou o próprio site | O aplicativo abre do celular, com a última agenda |
+| Bem Prático | Tudo o que passou pelo aplicativo está na tela, no mesmo desenho |
+| Banco | Sem Pix. O cliente pede sem entrada |
+
+## Verificação de ponta a ponta: do que ainda dependemos
+
+Feita em 24/12/2026, olhando o código e os endereços que o site usa.
+
+| Peça | Depende de | Situação |
+|---|---|---|
+| Pedidos e agenda | Cinco servidores públicos independentes | **Independente.** Troca-se qualquer um. Falta testar com os servidores reais |
+| Cópia da agenda | Celular da dona, servidores e papel | **Independente** |
+| Pix | Banco e Banco Central | Não tem como evitar. Sem intermediário e sem taxa de gateway |
+| Aviso de pedido novo | ntfy, sem conta | Um servidor só, trocável. Se cair, os pedidos chegam do mesmo jeito |
+| Endereço do CEP (Táxi Dog) | ViaCEP | Se cair, o cliente digita o endereço |
+| **Site no ar** | **DigitalOcean e GitHub** | **Ponto único.** Falta uma cópia pronta em outro lugar |
+| **Endereço focinhosamados.com.br** | **Registro do domínio** | **Ponto único.** Conferir de quem é a conta e quando vence |
+| **Rastreadores nas páginas públicas** | **Meta e Google** | **Conflito com a privacidade:** rodam também na página do agendamento e, tecnicamente, conseguem ler o que se digita ali |
+| Conversa e vídeo do pet | WhatsApp | Sem substituto no site |
+| Bem Prático | Empresa do sistema | Só o lançamento manual. A agenda não depende dele |
+
+### O que falta fazer, por ordem de importância
+
+1. **Testar com os servidores reais**, no celular da dona: "Ajustes e segurança" → "Testar os servidores".
+2. **Tirar os rastreadores da página do agendamento** antes de ligar. Os anúncios perdem parte da medição.
+3. **Atualizar a privacidade** em `sobre.html`: hoje ela diz que os dados só saem do celular pelo WhatsApp.
+4. **Cópia do site em outro endereço**, para o caso de a hospedagem cair.
+5. **Aplicativo em endereço separado** (por exemplo, `agenda.focinhosamados.com.br`), isolado dos rastreadores do site.
+6. **Resposta ao cliente no próprio site** ("confirmado", "mudou para 15h"), para não precisar do WhatsApp nem nisso.
+7. **Servidor próprio da rede**, como sexta cópia. Exige abrir uma porta na internet, o contrário da regra da Fortaleza Digital, então é uma decisão à parte.
+
+## Limites que convém conhecer
+
+- Os servidores públicos são gratuitos e não prometem guardar para sempre. Por isso são vários, e o celular é a cópia principal.
+- O que foi enviado fica criptografado, mas não dá para garantir que seja apagado.
+- Dois clientes podem pedir a mesma vaga quase juntos. A dona decide.
+- Alguém mal-intencionado pode mandar pedidos falsos. Eles aparecem como "A confirmar" e não ocupam vaga.
+- O que for marcado direto no Bem Prático continua livre no site: por telefone ou WhatsApp, marque primeiro no aplicativo.
+
+## Como ligar
+
+**1. No celular da dona**, abra `focinhosamados.com.br/agenda.html`, toque em **Criar a agenda da loja**, anote as 12 palavras e crie o PIN. Adicione a página à tela inicial.
+
+**2.** Em **Ajustes e segurança**, toque em **Testar os servidores**. Precisa de pelo menos três com ✓. Para trocar: `node tools/agenda-loja.js servidores wss://... wss://... wss://...`
+
+**3.** Copie o **código público** e ligue no site:
+
+```bash
+node tools/agenda-loja.js ligar CODIGO-PUBLICO
+node tools/agenda-loja.js pix celular "31 99999-9999" "NOME DE QUEM RECEBE" 35
+```
+
+O segundo comando é opcional. Sem ele, só há pedidos, sem entrada.
+
+**4. Avisos:** instale o **ntfy** pela loja F-Droid e assine o endereço que o comando mostrou. O aviso diz só "Pedido novo no site".
+
+**5.** Publique (`npm run set:version`, `npm run build:dist`) e teste: faça um pedido, pague um Pix de verdade e confira o nome de quem recebe antes de confirmar.
+
+**Desligar:** `node tools/agenda-loja.js desligar` e publicar. A agenda da dona continua funcionando.
+
+## Testes
+
+`npm run test:agenda` cobre regras, criptografia, Pix, servidores e telas, com servidores de teste neste computador. **Nenhum servidor público foi testado e nenhum Pix real foi feito.**
+
+## Diário das decisões (24/12/2026)
+
+1. Entrada por Pix com Mercado Pago e serviço na Cloudflare. Descartado: o Robert não quer conta em lugar nenhum.
+2. Google Agenda como espelho. Descartado: virava ponto único de falha.
+3. Agenda própria, com aplicativo para a dona, e o Bem Prático como cópia.
+4. Rede Nostr no lugar do serviço central. As 12 palavras combinam com o que a dona já usa.
+5. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.
