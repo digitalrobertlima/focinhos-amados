@@ -22,6 +22,7 @@
     <button type="button" class="btn-texto" id="atualizar">Atualizar</button>
   </header>
   <main id="conteudo" class="app ag">
+    <div class="cartao" id="avisar" role="status" hidden><p id="avisar-t"></p><div class="ag-acoes"><a class="btn btn-zap" id="avisar-zap" target="_blank" rel="noopener">Avisar no WhatsApp</a><button type="button" class="btn btn-claro" id="avisar-nao">Agora não</button></div></div>
     <p class="vazio" id="aviso" role="status" hidden></p>
 
     <form class="cartao" id="entrar" hidden>
@@ -34,7 +35,7 @@
     <div id="tudo" hidden>
       <section id="falta" hidden aria-labelledby="falta-t">
         <h1 id="falta-t"></h1>
-        <p class="muted">Copie a ficha, fale com o tutor se for “A confirmar”, marque no Bem Prático e toque em “Já passei”.</p>
+        <p class="muted">Combine com o cliente, marque no Bem Prático e toque em “Já passei”.</p>
         <div id="falta-lista"></div>
       </section>
       <section aria-labelledby="dia-t">
@@ -45,7 +46,9 @@
       <details class="cartao" id="d-marcar"><summary>Marcar um horário</summary>
         <form id="marcar">
           <div class="ag-2"><div class="campo"><label for="m-dia">Dia</label><input id="m-dia" class="entrada" type="date" required></div>
-          <div class="campo"><label for="m-hora">Hora</label><select id="m-hora" class="entrada" required></select></div></div>
+          <div class="campo"><label for="m-hora">Hora</label><input id="m-hora" class="entrada" type="time" required></div>
+          <div class="campo"><label for="m-fim">Termina (se souber)</label><input id="m-fim" class="entrada" type="time"></div>
+          <div class="campo"><label for="m-taxi">Transporte</label><select id="m-taxi" class="entrada"><option value="">Cliente traz</option><option value="1">Táxi Dog</option></select></div></div>
           <div class="campo"><label for="m-tipo">Serviço</label><select id="m-tipo" class="entrada"><option value="banho">Banho</option><option value="tosa">Banho e tosa</option><option value="unha">Unha</option></select></div>
           <div class="campo"><label for="m-pet">Nome do pet</label><input id="m-pet" class="entrada" maxlength="40" required></div>
           <div class="campo"><label for="m-tutor">Tutor</label><input id="m-tutor" class="entrada" maxlength="60"></div>

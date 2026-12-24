@@ -14,8 +14,28 @@
 .ag-marca.espera{ background: #fff0c2; color: #5a3f00; }
 .ag-acoes{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .ag-acoes .btn{ flex: 1 1 130px; min-height: 52px; padding: 10px 12px; font-size: 1rem; }
+.ag-mudar{ margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--menta); }
+.ag-mudar .campo{ margin-top: 0; }
+.ag-mudar .btn{ margin-top: 12px; }
+#avisar-t{ font-weight: 800; }
 .ag-item pre{ white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .95rem; margin: 8px 0 0; }
 .ag summary{ font-weight: 900; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .ag-2{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ag-2 .entrada{ width: 100%; min-width: 0; padding-inline: 10px; }
 #sair{ display: block; margin: 20px auto 0; }
+.ag-2 > *, .ag-2 label{ min-width: 0; }
+.ag-2 input, .ag-2 select{ font-size: 1.05rem; }
+@media (max-width: 480px){ .ag-mudar .ag-2{ grid-template-columns: 1fr; } }
+/* Linhas do dia: mesmo desenho da agenda do Bem Prático */
+.ag-linha{ margin-bottom: 6px; border-left: 6px solid var(--verde); border-radius: 10px; background: #fff; box-shadow: 0 1px 4px rgba(1, 61, 20, .12); }
+.ag-linha.falta, .ag-linha.espera{ border-left-color: var(--sol); }
+.ag-linha.cancelado{ border-left-color: var(--linha); opacity: .55; }
+.ag .ag-linha > summary{ display: grid; grid-template-columns: 58px 1fr auto; gap: 10px; min-height: 58px; padding: 8px 12px; list-style: none; font-weight: 700; }
+.ag-linha > summary::-webkit-details-marker{ display: none; }
+.ag-linha .h b, .ag-linha .h small, .ag-linha .q small{ display: block; }
+.ag-linha .h b{ font-weight: 900; }
+.ag-linha small{ color: var(--suave); font-weight: 600; font-size: .85rem; }
+.ag-linha .q{ overflow-wrap: anywhere; }
+.ag-linha .q > b{ font-weight: 700; text-transform: uppercase; }
+.ag-linha .i{ font-size: 1.25rem; white-space: nowrap; }
+.ag-linha .cartao{ box-shadow: none; margin: 0; padding-top: 6px; }

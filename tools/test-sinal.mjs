@@ -146,7 +146,17 @@ await caso('loja: marcar pelo telefone e fechar horário ou dia somem do site; u
   const outro = proximo(12); await m({ tipo: 'fechado', hora: '', dia: outro });
   assert.equal((await pedir(undefined, outro)).status, 409); assert.equal((await chamar('POST', '/pedido', { id: uid(), dia: outro, vagas: [{ hora: '14:00', unha: true, pet: 'Bob' }] })).status, 409);
   assert.equal((await chamar('GET', '/vagas')).busy[outro]['18:00'].caes, 99);
-  for (const x of [{ hora: '99:99' }, { tipo: 'x' }, { tipo: 'toString' }, { pet: '' }, { dia: 'ontem' }]) assert.equal((await m(x)).status, 400);
+  for (const x of [{ fim: '13:00' }, { fim: 'x' }, { hora: '99:99' }, { tipo: 'x' }, { tipo: 'toString' }, { pet: '' }, { dia: 'ontem' }]) assert.equal((await m(x)).status, 400);
+});
+await caso('loja: mudar o horário segura a nova vaga, solta a antiga e volta para "falta passar"', async () => {
+  zerar(); const id = uid(); await chamar('POST', '/pedido', { id, dia: DIA, vagas: [{ hora: '14:00', pet: 'Thor', tosa: true }], tutor: 'Ana' });
+  await loja('POST', 'mudar', { id: `${id}-0`, acao: 'bp' });
+  assert.equal((await loja('POST', 'mudar', { id: `${id}-0`, acao: 'horario', dia: DIA, hora: '15:15' })).status, 200);
+  assert.deepEqual((await chamar('GET', '/vagas')).busy[DIA], { '15:00': { caes: 1, tosas: 1 } }); assert.equal(itens()[0].no_bp, 0); // 15:15 ocupa a vaga das 15:00
+  const p = uid(); await chamar('POST', '/pedido', { id: p, dia: DIA, vagas: [{ hora: '16:00', pet: 'Mel' }] });
+  await loja('POST', 'mudar', { id: `${p}-0`, acao: 'horario', dia: DIA, hora: '17:00' });
+  assert.equal(itens()[1].estado, 'pedido'); assert.equal((await chamar('GET', '/vagas')).busy[DIA]['17:00'].caes, 1); // espera a resposta com a vaga segura
+  for (const x of [{ dia: 'x', hora: '14:00' }, { dia: DIA, hora: '25:00' }, { dia: DIA, hora: '' }]) assert.equal((await loja('POST', 'mudar', { id: `${p}-0`, acao: 'horario', ...x })).status, 400);
 });
 await caso('entrada paga vira item da agenda na hora, com a entrada uma vez só, e a cópia vai ao Google', async () => {
   zerar(); const id = uid(); google.fora = true;
@@ -281,11 +291,20 @@ await caso('aplicativo da dona: vê o pedido, copia a ficha, passa para o Bem Pr
   const t = () => p.$eval('#tudo', (e) => e.innerText); const clica = (sel, txt) => p.evaluate((sel, txt) => [...document.querySelectorAll(`${sel} button`)].find((b) => b.textContent.includes(txt)).click(), sel, txt);
   assert.match(await t(), /Falta passar para o Bem Prático: 2[\s\S]*Thor[\s\S]*A confirmar[\s\S]*Mel[\s\S]*Entrada paga: R\$\s35,00/);
   if (process.env.FOTOS) await p.screenshot({ fullPage: true, path: `${process.env.FOTOS}/5-agenda.png` });
+  const zapDe = await p.$eval('#falta .ag-item .btn-zap', (a) => a.href);
+  assert.ok(zapDe.startsWith('https://wa.me/5531988887777?text=')); assert.match(new URL(zapDe).searchParams.get('text'), /^Oi, Ana! Aqui é da Focinhos Amados 🐾\nÉ sobre o banho de Thor, .+, às 14:00\.$/);
+  await clica('#falta .ag-item', 'Mudar horário'); await p.$eval('#falta .ag-mudar input[name=hora]', (e) => { e.value = '16:30'; });
+  if (process.env.FOTOS) await p.screenshot({ fullPage: true, path: `${process.env.FOTOS}/7-mudar.png` });
+  await clica('#falta .ag-mudar', 'Salvar'); await p.waitForSelector('#avisar:not([hidden])'); assert.equal(itens().find((x) => x.pet === 'Thor').hora, '16:30');
+  assert.match(new URL(await p.$eval('#avisar-zap', (a) => a.href)).searchParams.get('text'), /Sobre o banho de Thor: conseguimos .+, às 16:30\. Pode ser\?/);
+  if (process.env.FOTOS) await p.screenshot({ fullPage: true, path: `${process.env.FOTOS}/8-avisar.png` });
+  await p.click('#avisar-nao'); await loja('POST', 'mudar', { id: itens().find((x) => x.pet === 'Thor').id, acao: 'horario', dia: DIA, hora: '14:00' }); await p.click('#atualizar'); await p.waitForFunction(() => /14:00/.test(document.querySelector('#falta .ag-item').innerText));
   await clica('#falta', 'Copiar ficha'); await p.waitForFunction(() => /Copiada/.test(document.getElementById('falta').textContent));
   assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Serviço: Banho[\s\S]*Telefone: \(31\) 98888-7777[\s\S]*Pelo curto/);
   await clica('#falta', 'Já passei'); await p.waitForFunction(() => /: 1$/.test(document.getElementById('falta-t').textContent)); assert.deepEqual([itens()[0].no_bp, itens()[0].estado], [1, 'confirmado']); assert.ok(!(await p.evaluate(() => window.xss)) && !(await p.$('.ag-item img')));
-  await p.evaluate((d) => { document.getElementById('d-marcar').open = true; document.getElementById('m-dia').value = d; }, DIA); await p.type('#m-pet', 'Rex'); await p.click('#marcar button');
-  await p.waitForFunction(() => /Rex/.test(document.getElementById('lista').innerText)); assert.equal(itens().length, 3);
+  await p.evaluate((d) => { document.getElementById('d-marcar').open = true; document.getElementById('m-dia').value = d; document.getElementById('m-hora').value = '13:30'; }, DIA); await p.type('#m-pet', 'Rex'); await p.click('#marcar button');
+  await p.waitForFunction(() => /rex/i.test(document.getElementById('lista').innerText)); assert.equal(itens().length, 3);
+  await p.evaluate(() => window.scrollTo(0, 0));
   if (process.env.FOTOS) { await p.screenshot({ fullPage: true, path: `${process.env.FOTOS}/6-dia.png` }); }
   p.semRede = true; await p.reload(); await p.waitForFunction(() => /última cópia/.test(document.getElementById('aviso').textContent));
   assert.match(await t(), /Mel/); assert.ok(await p.$eval('#marcar button', (b) => b.disabled)); assert.deepEqual(p.erros, []);

@@ -31,6 +31,9 @@ Se o serviço estiver fora do ar, o site volta sozinho ao caminho de hoje, pelo 
 
 ## Resolver antes de ligar
 
+- [ ] **Serviço sem conta nova.** Em 24/12/2026 o Robert decidiu não criar conta em lugar nenhum. O serviço em `pix-sinal/` foi feito para a Cloudflare e precisa ser trocado (em estudo: rede Nostr, Pix direto na chave da loja e avisos pelo ntfy). As telas continuam valendo.
+- [ ] **Vagas por horário.** O site aceita 2 pets por horário. Num dia real no Bem Prático havia até 3 clientes começando na mesma hora, e atendimentos a partir das 12h. Conferir a regra com a dona.
+
 - [ ] **Dia a dia com a dona.** Tudo o que for marcado por telefone ou WhatsApp precisa entrar **primeiro no aplicativo**, em "Marcar um horário". O que entrar direto no Bem Prático continua aparecendo livre no site.
 - [ ] **Valor da entrada.** Deixado em R$ 35, o meio da faixa de R$ 30 a R$ 40 que o Robert imaginou. Falta comparar com o preço do banho mais barato, para a entrada nunca passar do valor final.
 - [ ] **Aviso de pedido novo.** O aplicativo mostra os pedidos quando é aberto, mas ainda não manda notificação.
@@ -46,7 +49,7 @@ Se o serviço estiver fora do ar, o site volta sozinho ao caminho de hoje, pelo 
 
 1. O cliente marca pelo site. O pedido entra na nossa agenda.
 2. De manhã, a dona abre o aplicativo e vê "Falta passar para o Bem Prático".
-3. Ela toca em **Copiar ficha**, marca no Bem Prático e toca em **Já passei**. Isso também confirma o horário e tira a vaga do site.
+3. Ela combina o que precisar pelo **WhatsApp**, toca em **Copiar ficha**, marca no Bem Prático e toca em **Já passei**. Isso também confirma o horário e tira a vaga do site.
 
 O lançamento no Bem Prático é manual de propósito: é ali que a loja confere os detalhes, como a foto do pet (sem foto = primeira vez). Ele ainda não tem API de agendamento; segundo o Robert, uma versão futura terá. Quando existir, o passo 3 pode virar automático.
 
@@ -56,8 +59,10 @@ A tela do cliente promete **prioridade**, e não horário garantido, porque algu
 
 Endereço: `focinhosamados.com.br/agenda.html`. Fica na tela inicial do celular como um aplicativo.
 
-- **Falta passar para o Bem Prático:** o que é novo, com **Copiar ficha** e **Já passei**.
-- **Por dia:** todos os agendamentos. Em **Mais**: a ficha, ligar, WhatsApp e cancelar.
+- **Falta passar para o Bem Prático:** o que é novo, com **WhatsApp**, **Mudar horário**, **Copiar ficha** e **Já passei**.
+- **WhatsApp:** abre a conversa com aquele cliente, com a mensagem já começada (nome, pet, dia e hora).
+- **Mudar horário:** qualquer dia e hora. A nova vaga fica segura enquanto o cliente responde, e o aplicativo oferece o aviso pronto no WhatsApp. O item volta para "Falta passar", porque o Bem Prático precisa ser atualizado.
+- **Por dia:** todos os agendamentos, no mesmo desenho da agenda do Bem Prático: início e fim, tutor (pet) e ícones de banho e táxi. Tocar na linha abre as ações. Em **Mais**: a ficha, ligar e cancelar.
 - **Marcar um horário:** para quem liga ou chama no WhatsApp. Some do site na hora.
 - **Fechar um horário ou o dia:** ninguém marca naquele período.
 

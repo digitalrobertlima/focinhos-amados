@@ -619,7 +619,7 @@
   const modSinal = () => import('./sinal.js');
   const itensDoPedido = () => { const pl = planoAtual(); return S.pets.map((p, i) => ({ hora: pl[i], tosa: temTosa(p), pet: p.nome.trim(), unha: soUnha(p) })); };
   const vagasDoSinal = () => itensDoPedido().filter((v) => !v.unha);
-  const dadosDoPedido = (id, vagas) => ({ id, dia: S.dia, vagas, tutor: S.tutor.nome.trim(), tel: S.tutor.tel, texto: mensagemZap() });
+  const dadosDoPedido = (id, vagas) => ({ id, dia: S.dia, vagas, tutor: S.tutor.nome.trim(), tel: S.tutor.tel, taxi: S.vem !== 'loja', texto: mensagemZap() });
   async function carregarVagas() {
     try { window.CONFIG.booking.busy = await (await modSinal()).vagas(); } catch (_) { /* sem isso, o servidor ainda recusa horário cheio */ }
   }

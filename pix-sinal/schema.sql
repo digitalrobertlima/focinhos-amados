@@ -3,12 +3,15 @@ CREATE TABLE IF NOT EXISTS itens (
   id TEXT PRIMARY KEY,
   dia TEXT NOT NULL,
   hora TEXT NOT NULL,               -- '' = dia inteiro (só para "fechado")
+  fim TEXT NOT NULL DEFAULT '',     -- previsão de término, se a loja souber
+  taxi INTEGER NOT NULL DEFAULT 0,
   tipo TEXT NOT NULL,               -- banho, tosa, unha, fechado
   estado TEXT NOT NULL,             -- pedido (a confirmar), confirmado, cancelado
   pet TEXT, tutor TEXT, tel TEXT, texto TEXT,
   entrada INTEGER NOT NULL DEFAULT 0, -- centavos já pagos por Pix
   codigo TEXT,
   sinal_id TEXT,
+  segura INTEGER NOT NULL DEFAULT 0,-- 1 = a loja propôs este horário: a vaga espera a resposta do cliente
   no_bp INTEGER NOT NULL DEFAULT 0, -- já passado para o Bem Prático
   google INTEGER NOT NULL DEFAULT 0,-- 1 = a cópia no Google está em dia
   criado_em INTEGER NOT NULL
@@ -44,5 +47,6 @@ CREATE VIEW IF NOT EXISTS ocupacao AS
   SELECT v.dia, v.hora, 1 AS caes, v.tosa AS tosas, s.expira_em AS ate
     FROM vagas v JOIN sinais s ON s.id = v.sinal_id WHERE s.situacao = 'aguardando'
   UNION ALL
-  SELECT dia, hora, CASE tipo WHEN 'fechado' THEN 99 ELSE 1 END, tipo = 'tosa', 9000000000000000
-    FROM itens WHERE estado = 'confirmado' AND tipo <> 'unha';
+  -- a dona pode marcar em qualquer minuto; aqui 14:15 conta como 14:00
+  SELECT dia, CASE WHEN hora='' THEN '' WHEN substr(hora,4,2)<'30' THEN substr(hora,1,3)||'00' ELSE substr(hora,1,3)||'30' END, CASE tipo WHEN 'fechado' THEN 99 ELSE 1 END, tipo = 'tosa', 9000000000000000
+    FROM itens WHERE (estado = 'confirmado' OR (estado = 'pedido' AND segura = 1)) AND tipo <> 'unha';

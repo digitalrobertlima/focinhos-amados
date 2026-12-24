@@ -51,7 +51,7 @@ function validar(p, { sinal, ag }, agora) {
 }
 
 const txt = (v, n) => String(v || '').replace(/[<>]/g, ' ').trim().slice(0, n);
-const fazerFicha = (p) => JSON.stringify({ pets: p.vagas.map((v) => txt(v.pet, 40)), tutor: txt(p.tutor, 60), tel: txt(p.tel, 20), texto: txt(p.texto, 3000) });
+const fazerFicha = (p) => JSON.stringify({ pets: p.vagas.map((v) => txt(v.pet, 40)), tutor: txt(p.tutor, 60), tel: txt(p.tel, 20), texto: txt(p.texto, 3000), taxi: p.taxi === true ? 1 : 0 });
 
 function sortearCodigo() {
   const letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem 0/O, 1/I/L
@@ -138,9 +138,9 @@ async function sincronizar(env, s) {
     const { results } = await env.DB.prepare('SELECT * FROM vagas WHERE sinal_id=? ORDER BY rowid').bind(s.id).all();
     // A entrada é uma só: fica no primeiro pet, para não ser descontada duas vezes.
     lote.push(...results.map((v, i) => env.DB.prepare(
-      `INSERT OR IGNORE INTO itens (id,dia,hora,tipo,estado,pet,tutor,tel,texto,entrada,codigo,sinal_id,criado_em)
-       SELECT ?,?,?,?,'confirmado',?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM sinais WHERE id=? AND situacao='pago')`)
-      .bind(`${s.id}-${i}`, v.dia, v.hora, v.tosa ? 'tosa' : 'banho', f.pets?.[i] || '', f.tutor || '', f.tel || '', f.texto || '', i ? 0 : s.centavos, s.codigo, s.id, Date.now(), s.id)),
+      `INSERT OR IGNORE INTO itens (id,dia,hora,tipo,estado,pet,tutor,tel,texto,taxi,entrada,codigo,sinal_id,criado_em)
+       SELECT ?,?,?,?,'confirmado',?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM sinais WHERE id=? AND situacao='pago')`)
+      .bind(`${s.id}-${i}`, v.dia, v.hora, v.tosa ? 'tosa' : 'banho', f.pets?.[i] || '', f.tutor || '', f.tel || '', f.texto || '', f.taxi || 0, i ? 0 : s.centavos, s.codigo, s.id, Date.now(), s.id)),
     env.DB.prepare("UPDATE sinais SET ficha=NULL WHERE id=? AND situacao='pago'").bind(s.id));
   }
   if (nova === 'devolvido') lote.push(env.DB.prepare("UPDATE itens SET estado='cancelado', google=0 WHERE sinal_id=? AND estado<>'cancelado'").bind(s.id));
@@ -174,8 +174,8 @@ async function pedir(env, p) {
   }
   const f = JSON.parse(fazerFicha(p));
   await env.DB.batch(p.vagas.map((v, i) => env.DB.prepare(
-    "INSERT OR IGNORE INTO itens (id,dia,hora,tipo,estado,pet,tutor,tel,texto,criado_em) VALUES (?,?,?,?,'pedido',?,?,?,?,?)")
-    .bind(`${p.id}-${i}`, p.dia, v.hora, v.unha ? 'unha' : v.tosa ? 'tosa' : 'banho', f.pets[i], f.tutor, f.tel, f.texto, agora)));
+    "INSERT OR IGNORE INTO itens (id,dia,hora,tipo,estado,pet,tutor,tel,texto,taxi,criado_em) VALUES (?,?,?,?,'pedido',?,?,?,?,?,?)")
+    .bind(`${p.id}-${i}`, p.dia, v.hora, v.unha ? 'unha' : v.tosa ? 'tosa' : 'banho', f.pets[i], f.tutor, f.tel, f.texto, f.taxi, agora)));
   return { ok: true };
 }
 
@@ -209,15 +209,24 @@ async function daLoja(env, rota, p) {
   const agora = Date.now();
   if (rota === 'GET /loja/agenda') {
     const { results } = await env.DB.prepare(
-      'SELECT id,dia,hora,tipo,estado,pet,tutor,tel,texto,entrada,codigo,no_bp,criado_em FROM itens WHERE dia>=? ORDER BY dia, hora, criado_em LIMIT 1000').bind(hojeBH(agora - 24 * 60 * MIN)).all();
+      'SELECT id,dia,hora,fim,taxi,tipo,estado,pet,tutor,tel,texto,entrada,codigo,no_bp,criado_em FROM itens WHERE dia>=? ORDER BY dia, hora, criado_em LIMIT 1000').bind(hojeBH(agora - 24 * 60 * MIN)).all();
     return { itens: results, agora };
   }
   if (rota === 'POST /loja/marcar') {
     const fechado = p.tipo === 'fechado';
     if (!/^[0-9a-f-]{36}$/.test(p.id || '') || !DIA.test(p.dia || '') || !(HORA.test(p.hora || '') || (fechado && p.hora === '')) || !(fechado || Object.hasOwn(NOMES, p.tipo))) throw new Erro(400, 'Confira o dia, a hora e o serviço.');
+    if (p.fim && (!HORA.test(p.fim) || p.fim <= p.hora)) throw new Erro(400, 'O término precisa ser depois do início.');
     if (!fechado && !txt(p.pet, 40)) throw new Erro(400, 'Escreva o nome do pet.');
-    await env.DB.prepare("INSERT OR IGNORE INTO itens (id,dia,hora,tipo,estado,pet,tutor,tel,texto,no_bp,criado_em) VALUES (?,?,?,?,'confirmado',?,?,?,?,?,?)")
-      .bind(p.id, p.dia, p.hora, p.tipo, txt(p.pet, 40), txt(p.tutor, 60), txt(p.tel, 20), txt(p.texto, 1000), fechado ? 1 : 0, agora).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO itens (id,dia,hora,tipo,estado,pet,tutor,tel,texto,no_bp,criado_em,fim,taxi) VALUES (?,?,?,?,'confirmado',?,?,?,?,?,?,?,?)")
+      .bind(p.id, p.dia, p.hora, p.tipo, txt(p.pet, 40), txt(p.tutor, 60), txt(p.tel, 20), txt(p.texto, 1000), fechado ? 1 : 0, agora, p.fim || '', p.taxi ? 1 : 0).run();
+    return { ok: true };
+  }
+  if (rota === 'POST /loja/mudar' && p.acao === 'horario') {
+    if (!DIA.test(p.dia || '') || !HORA.test(p.hora || '')) throw new Erro(400, 'Confira o dia e a hora.');
+    // Volta para "falta passar": o Bem Prático precisa ser atualizado também.
+    const r = await env.DB.prepare("UPDATE itens SET dia=?, hora=?, fim='', segura=1, no_bp=0, google=0 WHERE id=? AND estado<>'cancelado' AND tipo<>'fechado' RETURNING sinal_id").bind(p.dia, p.hora, String(p.id || '')).first();
+    if (!r) throw new Erro(404, 'Esse horário foi cancelado ou não existe mais.');
+    if (r.sinal_id) await env.DB.prepare('UPDATE sinais SET dia=MAX(dia,?) WHERE id=?').bind(p.dia, r.sinal_id).run(); // segue conferindo devolução até a nova data
     return { ok: true };
   }
   if (rota === 'POST /loja/mudar') {
