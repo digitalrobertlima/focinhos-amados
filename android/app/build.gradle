@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+def site = rootDir.parentFile
+def versao = new groovy.json.JsonSlurper().parse(new File(site, 'package.json')).version
+def n = versao.tokenize('.')*.toInteger()
+// As telas são as mesmas do site: copiadas para dentro do aplicativo, que não depende do site estar no ar.
+def web = layout.buildDirectory.dir('web')
+def copiarWeb = tasks.register('copiarWeb', Sync) {
+  from(site) { include 'agenda.html', 'agenda.webmanifest', 'config.json', 'assets/css/**', 'assets/js/**', 'assets/img/**' }
+  into web
+}
+android {
+  namespace 'br.com.focinhosamados.agenda'
+  compileSdk 35
+  defaultConfig {
+    applicationId 'br.com.focinhosamados.agenda'
+    minSdk 26
+    targetSdk 34
+    versionCode((n[0] * 10000 + n[1] * 100 + n[2]) * 10000 + ((findProperty("numero") ?: "0") as int)) // o número cresce a cada montagem
+    versionName versao
+  }
+  signingConfigs { teste { storeFile new File(rootDir, 'chave-de-teste.jks'); storePassword 'focinhosteste'; keyAlias 'teste'; keyPassword 'focinhosteste' } }
+  // Chave pública de propósito e só para o teste. A versão oficial terá outra chave, guardada fora do repositório, e outro nome de pacote.
+  buildTypes {
+    debug { buildConfigField 'String', 'VERSOES', '"https://github.com/digitalrobertlima/focinhos-amados/releases/download/app-candidato/"'; applicationIdSuffix '.teste'; signingConfig signingConfigs.teste }
+    release { buildConfigField 'String', 'VERSOES', '"https://github.com/digitalrobertlima/focinhos-amados/releases/download/app-teste/"'; applicationIdSuffix '.teste'; signingConfig signingConfigs.teste; minifyEnabled false }
+  }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  sourceSets { main { assets.srcDirs += web.get().asFile } }
+  buildFeatures { buildConfig true }
+  lint { checkReleaseBuilds false }
+}
+tasks.named('preBuild') { dependsOn copiarWeb }
+dependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }

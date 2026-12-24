@@ -7,6 +7,8 @@ import { getPublicKey, finalizeEvent } from './vendor/nostr.mjs';
 import * as N from './loja-nucleo.mjs';
 import { publicar, buscar } from './loja-rede.mjs';
 
+const APP = window.AppAndroid || null; // só existe dentro do aplicativo Android (pasta android/)
+if (APP) Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => APP.copiar(t) } });
 const FA = window.FA; const $ = FA.byId; const esc = FA.esc;
 const COFRE = 'fa:loja:cofre:v1'; const LOCAL = 'fa:loja:agenda:v2';
 const NOMES = { banho: 'Banho', tosa: 'Banho e tosa', unha: 'Unha', fechado: 'Fechado' };
@@ -93,10 +95,21 @@ function pintarCopia() {
   $('lembrete-copia').hidden = !ativos().length || Date.now() - A.copia < 7 * DIA_MS || Date.now() < A.copiaDepois;
   $('lembrete-t').textContent = A.copia ? `A última cópia da agenda no Google foi ${ha}.` : 'A agenda ainda não tem cópia no Google.';
 }
+function pintarAvisos() {
+  if (!APP) return; const e = JSON.parse(APP.estado()); const total = (cfg().relays || []).length; const certo = e.avisos && e.bateria;
+  $('avisos-app').hidden = false; $('avisos-liberar').hidden = certo;
+  $('avisos-estado').textContent = !e.avisos ? 'Os avisos estão desligados neste celular.' : `${e.servidores ? `Ligado: ${e.servidores} de ${total} servidores.` : 'Conectando…'}${certo ? '' : ' Para não falhar com a tela apagada, falta liberar a bateria.'}`;
+  $('versao-atual').textContent = `Versão ${e.versao}. ${{ baixando: 'Procurando…', pronta: 'Há versão nova.', instalando: 'Instalando…' }[e.nova] || e.erroVersao || 'O aplicativo se atualiza sozinho.'}`;
+  $('versao-nova').hidden = e.nova !== 'pronta'; $('versao-nova-t').textContent = `Versão nova do aplicativo: ${e.versaoNova}. ${e.erroVersao || 'Sua agenda e suas palavras continuam aqui.'}`;
+}
 async function guardarCopia() {
   const texto = JSON.stringify({ tipo: TIPO_COPIA, v: 1, ...(await trancar(chaveLocal, JSON.stringify({ itens: lista() }))) });
   const nome = `agenda-focinhos-${hoje()}.txt`; const arquivo = new File([texto], nome, { type: 'text/plain' });
-  if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+  if (APP) {
+    const fim = await new Promise((ok) => { window.addEventListener('app:arquivo', (e) => ok(e.detail), { once: true }); APP.guardarArquivo(nome, texto); });
+    if (fim === 'cancelado') return; if (fim !== 'ok') throw new Error('Não consegui guardar a cópia. Tente de novo.');
+    avisar('Cópia guardada. Confira se o arquivo apareceu no Drive.');
+  } else if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
     try { await navigator.share({ files: [arquivo], title: nome }); } catch (e) { if (e.name === 'AbortError') return; throw new Error('O celular não deixou enviar a cópia. Tente de novo.'); }
     avisar('Cópia entregue. Confira se o arquivo apareceu no Drive.');
   } else {
@@ -181,26 +194,26 @@ function cartao(i, falta) {
     ${falta ? `<p class="muted">${esc(FA.dataLonga(i.dia))}</p>` : ''}
     <h3><b>${esc(i.hora)}</b> ${esc(i.pet || 'Pet')}</h3>
     <p>${NOMES[i.tipo]}${i.tutor ? ` · ${esc(i.tutor)}` : ''}${i.taxi ? ' · Táxi Dog' : ''}</p>
-    ${i.entrada ? `<span class="ag-marca">Entrada recebida: ${reais(i.entrada)}</span>` : i.pix && !canc ? `<span class="ag-marca espera">Conferir Pix no banco: ${reais(i.pix)} · ${esc(i.codigo)}</span>` : ''}
+    ${i.entrada ? `<span class="ag-marca">Sinal pago: ${reais(i.entrada)}</span>` : i.pix && !canc ? `<span class="ag-marca espera">Conferir Pix no banco: ${reais(i.pix)} · ${esc(i.codigo)}</span>` : ''}
     ${canc ? '<span class="ag-marca espera">Cancelado</span>' : i.estado === 'pedido' ? '<span class="ag-marca espera">A confirmar</span>' : ''}
     ${!canc && i.bp ? '<span class="ag-marca">No Bem Prático ✓</span>' : ''}
     ${canc ? '' : `<div class="ag-acoes">
       ${f ? `<a class="btn btn-zap" href="${esc(linkCliente(i, `É sobre ${doQue(i)}, ${quando(i.dia, i.hora)}.`))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       ${b('horario', 'Mudar horário')}
-      ${i.pix && !i.entrada ? b('pix', 'O Pix caiu') : ''}
       ${falta ? b('copiar', 'Copiar ficha') + b('bp', 'Já passei', 'principal') : ''}</div>
+      <div class="ag-sinal" role="group" aria-label="Sinal"><b>Sinal</b>${b('semSinal', 'Não pagou').replace('<button', `<button aria-pressed="${!i.entrada}"`)}${b('sinal', 'Pagou').replace('<button', `<button aria-pressed="${!!i.entrada}"`)}</div>
       <form class="ag-mudar" data-id="${esc(i.id)}" hidden><div class="ag-2">
         <div class="campo"><label>Novo dia<input class="entrada" type="date" name="dia" value="${esc(i.dia)}" required></label></div>
         <div class="campo"><label>Nova hora<input class="entrada" type="time" name="hora" value="${esc(i.hora)}" required></label></div></div>
         <button class="btn btn-principal btn-largo">Salvar novo horário</button></form>
     <details${falta ? '' : ' open'}><summary>Mais</summary>${i.texto ? `<pre>${esc(i.texto)}</pre>` : ''}
-      <div class="ag-acoes">${f ? `<a class="btn btn-claro" href="tel:+${f}">Ligar</a>` : ''}${falta ? '' : b('copiar', 'Copiar ficha')}${i.bp ? b('desfazerBp', 'Não passei') : ''}${i.entrada ? b('desfazerPix', 'O Pix não caiu') : ''}${b('cancelar', 'Cancelar')}</div></details>`}</article>`;
+      <div class="ag-acoes">${f ? `<a class="btn btn-claro" href="tel:+${f}">Ligar</a>` : ''}${falta ? '' : b('copiar', 'Copiar ficha')}${i.bp ? b('desfazerBp', 'Não passei') : ''}${b('cancelar', 'Cancelar')}</div></details>`}</article>`;
 }
 /* Linha do dia, no mesmo desenho da agenda do Bem Prático: início e fim, TUTOR (PET) e ícones. Tocar abre as ações. */
 function linha(i) {
   const est = i.estado === 'cancelado' ? 'cancelado' : i.estado === 'pedido' ? 'espera' : i.bp ? 'ok' : 'falta';
   const quem = i.tipo === 'fechado' ? 'Fechado' : i.tutor ? `${i.tutor} (${i.pet})` : i.pet;
-  const extra = [{ cancelado: 'Cancelado', espera: 'A confirmar', falta: 'Falta passar', ok: '' }[est], i.entrada ? 'entrada recebida' : i.pix && est !== 'cancelado' ? 'conferir Pix' : ''].filter(Boolean).join(' · ');
+  const extra = [{ cancelado: 'Cancelado', espera: 'A confirmar', falta: 'Falta passar', ok: '' }[est], i.entrada ? 'sinal pago' : i.pix && est !== 'cancelado' ? 'conferir Pix' : ''].filter(Boolean).join(' · ');
   return `<details class="ag-linha ${est}"><summary>
     <span class="h"><b>${esc(i.hora || 'Dia todo')}</b>${i.fim ? `<small>${esc(i.fim)}</small>` : ''}</span>
     <span class="q"><b>${esc(quem)}</b>${extra ? `<small>${extra}</small>` : ''}</span>
@@ -208,7 +221,7 @@ function linha(i) {
     ${cartao(i, false)}</details>`;
 }
 const ficha = (i) => [`Pet: ${i.pet}`, `Serviço: ${NOMES[i.tipo]}`, `Dia: ${i.dia.split('-').reverse().join('/')} às ${i.hora}${i.fim ? ` até ${i.fim}` : ''}`, i.taxi && 'Transporte: Táxi Dog', i.tutor && `Tutor: ${i.tutor}`, i.tel && `Telefone: ${i.tel}`,
-  i.entrada && `Entrada recebida: ${reais(i.entrada)} (descontar do valor final)`, i.pix && !i.entrada && `Pix a conferir: ${reais(i.pix)}, código ${i.codigo}`, i.texto && `\n${i.texto}`].filter(Boolean).join('\n');
+  i.entrada && `Sinal pago: ${reais(i.entrada)} (descontar do valor final)`, i.pix && !i.entrada && `Pix a conferir: ${reais(i.pix)}, código ${i.codigo}`, i.texto && `\n${i.texto}`].filter(Boolean).join('\n');
 const ocupada = () => document.querySelector('.ag-mudar:not([hidden]), .ag-linha[open], .ag-item details[open]:not(.ag-linha details), #tudo > details[open]');
 function desenhar(sempre = true) {
   if (!sempre && ocupada()) return;
@@ -233,8 +246,14 @@ async function agir(b) {
   if (acao === 'horario') { const f = b.closest('.ag-item').querySelector('.ag-mudar'); f.hidden = !f.hidden; }
   if (acao === 'bp') mudar(i, { bp: 1, estado: 'confirmado' }); // se está no Bem Prático, está marcado
   if (acao === 'desfazerBp') mudar(i, { bp: 0 });
-  if (acao === 'pix' && confirm(`Você viu no banco o Pix de ${reais(i.pix)}? Não confie em comprovante enviado pelo cliente.`)) mudar(i, { entrada: i.pix });
-  if (acao === 'desfazerPix') mudar(i, { entrada: 0 });
+  if (acao === 'sinal') { // vale para qualquer agendamento: Pix pelo site, Mercado Pago, dinheiro ou combinado no WhatsApp
+    const padrao = i.entrada || i.pix || Math.round((cfg().entrada || 0) * 100);
+    const t = prompt(`Quanto ${i.tutor ? i.tutor.split(' ')[0] : 'o cliente'} pagou de sinal, em reais?\n\nConfira antes no banco ou no Mercado Pago. Não confie em comprovante enviado pelo cliente.`, (padrao / 100).toFixed(2).replace('.', ','));
+    if (t === null) return; const n = Math.round(Number(t.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100);
+    if (!(n > 0 && n <= 200000)) { avisar('Não entendi o valor do sinal. Digite só o número, como 35,00.'); return; }
+    mudar(i, { entrada: n });
+  }
+  if (acao === 'semSinal' && i.entrada && confirm(`Tirar o sinal de ${reais(i.entrada)} deste agendamento?`)) mudar(i, { entrada: 0 });
   if (acao === 'cancelar') {
     if (i.tipo === 'fechado') { mudar(i, { estado: 'cancelado' }); return; }
     if (!confirm(`Cancelar ${i.pet} às ${i.hora}?${i.entrada ? '\n\nA entrada não é devolvida sozinha: faça a devolução no aplicativo do banco.' : ''}`)) return;
@@ -283,7 +302,7 @@ async function guardarAplicativo() {
   const usados = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && !/sw\.js/.test(u));
   await Promise.all([fetch(location.pathname, { headers: { Accept: 'text/html' } }), ...new Set(usados)].map((u) => (typeof u === 'string' ? fetch(u) : u)));
 }
-async function abrir() { await entrar(palavras); desenhar(); $('meu-codigo').textContent = pub; sincronizar(); guardarAplicativo().catch(() => { /* fica para a próxima */ }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
+async function abrir() { await entrar(palavras); desenhar(); $('meu-codigo').textContent = pub; sincronizar(); if (APP) { APP.vigiar(pub, JSON.stringify(cfg().relays)); pintarAvisos(); setInterval(pintarAvisos, 3000); } if (!APP) guardarAplicativo().catch(() => { /* fica para a próxima */ }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
 async function ocupar(form, fn) { const b = form.querySelector('button'); b.disabled = true; avisar(''); try { await fn(); } catch (e) { avisar(e.message); } finally { b.disabled = false; } }
 
 function iniciar() {
@@ -337,6 +356,11 @@ function iniciar() {
     $('palavras-ver').innerHTML = palavras.split(' ').map((p) => `<li>${esc(p)}</li>`).join(''); setTimeout(() => { $('palavras-ver').innerHTML = ''; }, 60000);
   }); });
   document.querySelectorAll('[data-copia]').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { await guardarCopia(); } catch (e) { avisar(e.message); } finally { b.disabled = false; window.scrollTo(0, 0); } }));
+  if (APP) {
+    $('versao-procurar').addEventListener('click', () => { APP.procurarVersao(); pintarAvisos(); }); $('versao-instalar').addEventListener('click', () => APP.instalarVersao());
+    $('avisos-testar').addEventListener('click', () => APP.testarAviso()); $('avisos-liberar').addEventListener('click', () => APP.liberar());
+    window.addEventListener('app:pedido', () => { if (sk) sincronizar(); }); window.addEventListener('app:erro', (e) => avisar(e.detail)); window.addEventListener('app:voltou', () => { if (sk) { pintarAvisos(); sincronizar(); } });
+  }
   $('copia-depois').addEventListener('click', () => { A.copiaDepois = Date.now() + DIA_MS; salvar(); pintarCopia(); });
   $('copia-arquivo').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await trazerCopia(f); } catch (x) { avisar(x.message); } window.scrollTo(0, 0); });
   $('testar').addEventListener('click', async (e) => {
@@ -350,7 +374,7 @@ function iniciar() {
   $('sair').addEventListener('click', () => {
     if (!confirm('Apagar a agenda deste celular? Você só volta com as 12 palavras do papel.')) return;
     if (A.sujos.length && !confirm('Há mudanças que ainda não foram para os servidores. Se sair agora, elas se perdem. Sair mesmo assim?')) return;
-    clearTimeout(relogioSync); [COFRE, LOCAL].forEach((k) => localStorage.removeItem(k)); location.reload();
+    if (APP) APP.parar(); clearTimeout(relogioSync); [COFRE, LOCAL].forEach((k) => localStorage.removeItem(k)); location.reload();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && sk) sincronizar(); });
   setInterval(() => { if (!document.hidden && sk && !ocupada()) sincronizar(); }, 60000);

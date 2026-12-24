@@ -98,7 +98,7 @@ const nav = await puppeteer.launch({ args: ['--no-sandbox'], headless: true });
 async function abrir(ctx) {
   const c = ctx || await nav.createBrowserContext(); const p = await c.newPage(); p.erros = []; p.avisos = []; p.pedidos = []; p.dialogos = [];
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-  p.on('pageerror', (e) => p.erros.push(String(e))); p.on('console', (m) => { if (/Content Security Policy/.test(m.text())) p.erros.push(m.text()); }); p.on('dialog', (d) => { p.dialogos.push(d.message()); d.accept(); });
+  p.on('pageerror', (e) => p.erros.push(String(e))); p.on('console', (m) => { if (/Content Security Policy/.test(m.text())) p.erros.push(m.text()); }); p.on('dialog', (d) => { p.dialogos.push(d.message()); d.accept(d.type() === 'prompt' ? (p.resposta ?? d.defaultValue()) : undefined); });
   await p.setRequestInterception(true);
   p.on('request', (q) => { const u = q.url(); p.pedidos.push(u); if (u.startsWith('https://ntfy.sh/')) { p.avisos.push(q.postData()); return q.respond({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }); } return u.startsWith(BASE) ? q.continue() : q.abort(); });
   await p.evaluateOnNewDocument(() => { ServiceWorkerContainer.prototype.register = async () => {}; });
@@ -162,13 +162,16 @@ await caso('cliente troca o horário antes de terminar: o pedido antigo sai da l
 await caso('dona: WhatsApp pronto, Pix conferido, mudar horário, copiar ficha, já passei', async () => {
   const p = dona; await p.browserContext().overridePermissions(BASE, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']); await p.bringToFront();
   const z = await p.$eval('#falta .btn-zap', (a) => a.href); assert.ok(z.startsWith('https://wa.me/5531988887777?text=')); assert.match(new URL(z).searchParams.get('text'), /^Oi, Ana! Aqui é da Focinhos Amados 🐾\nÉ sobre o banho de Thor, .+, às 14:00\.$/);
-  await p.clica('#falta', 'O Pix caiu'); assert.match(p.dialogos.pop(), /Não confie em comprovante/); await p.ate('#falta', /Entrada recebida: R\$\s35,00/);
+  const press = () => p.$$eval('#falta .ag-item', (l) => l.map((x) => x.querySelector('[data-acao=sinal]').getAttribute('aria-pressed'))); assert.ok((await press()).every((x) => x === 'false')); // todo pedido tem o botão do sinal
+  const comPix = () => p.evaluate(() => [...document.querySelectorAll('#falta .ag-item')].find((x) => /Conferir Pix|Sinal pago/.test(x.innerText)).querySelector('[data-acao=sinal]').click());
+  p.resposta = 'abc'; await comPix(); await p.ate('#aviso', /Não entendi o valor/); p.resposta = null; await comPix(); assert.match(p.dialogos.pop(), /Não confie em comprovante/); await p.ate('#falta', /Sinal pago: R\$\s35,00/); assert.equal((await press()).filter((x) => x === 'true').length, 1);
+  await p.clica('#falta .ag-item:has(.ag-sinal [aria-pressed=true][data-acao=sinal])', 'Não pagou'); await p.ate('#falta', /Conferir Pix/); p.resposta = '40'; await comPix(); await p.ate('#falta', /Sinal pago: R\$\s40,00/); p.resposta = '1.035,50'; await comPix(); await p.ate('#falta', /Sinal pago: R\$\s1\.035,50/); p.resposta = '35,00'; await comPix(); await p.ate('#falta', /Sinal pago: R\$\s35,00/); p.resposta = null; p.dialogos.length = 0;
   await p.clica('#falta .ag-item:first-child', 'Copiar ficha'); await p.ate('#falta', /Copiada/); assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Pet: Thor[\s\S]*Telefone: \(31\) 98888-7777[\s\S]*Curto|curto/);
   await p.clica('#falta .ag-item:first-child', 'Mudar horário'); await p.$eval('#falta .ag-mudar input[name=hora]', (e) => { e.value = '17:15'; }); await p.clica('#falta .ag-item:first-child .ag-mudar', 'Salvar');
   await p.waitForSelector('#avisar:not([hidden])'); assert.match(new URL(await p.$eval('#avisar-zap', (a) => a.href)).searchParams.get('text'), /conseguimos .+, às 17:15\. Pode ser\?/); await p.click('#avisar-nao');
   await p.clica('#falta .ag-item:first-child', 'Já passei'); await p.ate('#falta-t', /: 2$/); await p.ate('#quando', /em dia/);
   await p.waitForFunction(() => true); await new Promise((ok) => setTimeout(ok, 1500)); const busy = N.lerVagas([...R[0].ev.values()], pub); assert.deepEqual(busy[DIA], { '15:00': { caes: 1, tosas: 0 }, '17:00': { caes: 1, tosas: 0 } });
-  assert.ok(!R.some((r) => /Thor|98888|Ana/.test(JSON.stringify([...r.ev.values()])))); assert.deepEqual(p.erros, []); // nos servidores, nada legível
+  assert.ok(!R.some((r) => /Thor|98888|Pelo curto/.test(JSON.stringify([...r.ev.values()])))); assert.deepEqual(p.erros, []); // nos servidores, nada legível
 });
 await caso('dona marca e fecha; o site esconde o horário para todo mundo', async () => {
   const p = dona; const poe = (o) => p.evaluate((o) => { for (const [k, v] of Object.entries(o)) document.getElementById(k).value = v; }, o); const envia = (f) => p.evaluate((f) => { document.getElementById(f).closest('details').open = true; document.getElementById(f).requestSubmit(); }, f);

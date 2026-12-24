@@ -47,3 +47,8 @@
 textarea.entrada{ width: 100%; }
 
 .ag-teste small{ display: block; font-weight: 400; overflow-wrap: anywhere; }
+.ag-sinal{ display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.ag-sinal b{ min-width: 52px; }
+.ag-sinal .btn{ flex: 1; min-height: 48px; padding: 8px 10px; font-size: 1rem; box-shadow: none; border: 2px solid #d5e4da; }
+.ag-sinal .btn[aria-pressed="true"]{ background: #dff5e6; border-color: #0b8f3a; color: #064d1f; }
+.ag-sinal .btn[data-acao="semSinal"][aria-pressed="true"]{ background: #fff3d6; border-color: #c98a00; color: #5c3f00; }

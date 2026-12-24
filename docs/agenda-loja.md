@@ -15,7 +15,7 @@ O lançamento no Bem Prático é manual de propósito: é ali que a loja confere
 
 **Vagas:** até 3 cães por horário, ou 2 quando há tosa, no máximo 1 tosa. Pedido sem confirmação não segura vaga. Um horário proposto pela dona segura.
 
-**Entrada:** o cliente lê, antes do botão, que o valor é só a entrada, descontada do valor final, que é fechado no fim do serviço. O Pix cai direto na conta da loja. **A dona confere no aplicativo do banco** e toca em "O Pix caiu". Comprovante enviado pelo cliente não vale como prova.
+**Entrada:** o cliente lê, antes do botão, que o valor é só a entrada, descontada do valor final, que é fechado no fim do serviço. O Pix cai direto na conta da loja. **A dona confere no aplicativo do banco** e marca **Sinal: Pagou**, com o valor. O botão existe em todo agendamento e vale também para dinheiro ou Mercado Pago. Comprovante enviado pelo cliente não vale como prova.
 
 ## As 12 palavras
 
@@ -53,7 +53,7 @@ Feita em 24/12/2026, olhando o código e os endereços que o site usa.
 
 | Peça | Depende de | Situação |
 |---|---|---|
-| Pedidos e agenda | Quatro servidores públicos, de três donos | **Independente.** Troca-se qualquer um. Testados de verdade em 24/12/2026 |
+| Pedidos e agenda | Quatro servidores públicos, de quatro donos | **Independente.** Troca-se qualquer um. Testados de verdade em 24/12/2026 |
 | Cópia da agenda | Celular da dona, servidores e papel | **Independente** |
 | Pix | Banco e Banco Central | Não tem como evitar. Sem intermediário e sem taxa de gateway |
 | Aviso de pedido novo | ntfy, sem conta | Um servidor só, trocável. Se cair, os pedidos chegam do mesmo jeito |
@@ -133,5 +133,5 @@ O segundo comando é opcional. Sem ele, só há pedidos, sem entrada.
 6. Telefone fixo retirado do site.
 7. Google volta só como cofre de uma cópia trancada, nunca como peça de que a agenda dependa.
 8. Tudo começa na versão de teste. Aprovada, vira a versão 0.5, na branch `v0.5.x`, e a `v0.4.x` fica de reserva.
-9. Primeiro teste com servidores reais: 1 de 5 passou, mas o teste tinha um defeito (pedido com data de 2020, já vencido). Corrigido e repetido: 4 de 11 passaram (`relay.primal.net`, `nos.lol`, `nostr.data.haus`, `nostr.mom`) e viraram os oficiais. `nos.lol` e `nostr.mom` são do mesmo dono: contam como um só ponto de falha. Damus e Snort aceitavam o pedido e não devolviam; o aplicativo passou a se identificar antes de ler, falta repetir com eles. `relay.nos.social` não aceita o tipo de documento da agenda.
+9. Primeiro teste com servidores reais: 1 de 5 passou, mas o teste tinha um defeito (pedido com data de 2020, já vencido). Corrigido e repetido: 4 de 11 passaram (`relay.primal.net`, `nos.lol`, `nostr.data.haus`, `nostr.mom`) e viraram os oficiais. `nos.lol` e `nostr.mom` são do mesmo dono: contam como um só ponto de falha. Damus e Snort aceitavam o pedido e não devolviam; o aplicativo passou a se identificar antes de ler, o Snort passou a funcionar e entrou no lugar do `nostr.mom`. Assim são quatro donos diferentes. `relay.nos.social` não aceita o tipo de documento da agenda.
 10. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.

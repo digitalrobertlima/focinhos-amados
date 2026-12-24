@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="robots" content="noindex,nofollow">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://relay.primal.net wss://nos.lol wss://nostr.data.haus wss://nostr.mom wss://relay.damus.io wss://relay.snort.social wss://offchain.pub wss://nostr.bitcoiner.social; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://relay.primal.net wss://nos.lol wss://nostr.data.haus wss://relay.snort.social wss://relay.damus.io wss://nostr.mom wss://offchain.pub wss://nostr.bitcoiner.social; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
   <meta name="referrer" content="no-referrer">
   <title>Agenda da loja • Focinhos Amados</title>
   <meta name="theme-color" content="#f6fbf7">
@@ -13,8 +13,8 @@
   <link rel="apple-touch-icon" href="assets/img/pwa-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Agenda">
-  <link rel="stylesheet" href="assets/css/app.css?v=0.4.13">
-  <link rel="stylesheet" href="assets/css/agenda.css?v=0.4.13">
+  <link rel="stylesheet" href="assets/css/app.css?v=0.4.14">
+  <link rel="stylesheet" href="assets/css/agenda.css?v=0.4.14">
 </head>
 <body data-page="agenda">
 <div id="faixa-teste" style="background:#7a1f00;color:#fff;text-align:center;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px">Versão de teste. Não é o site oficial.</div>
@@ -25,6 +25,7 @@
   <main id="conteudo" class="app ag">
     <div class="cartao" id="avisar" role="status" hidden><p id="avisar-t"></p><div class="ag-acoes"><a class="btn btn-zap" id="avisar-zap" target="_blank" rel="noopener">Avisar no WhatsApp</a><button type="button" class="btn btn-claro" id="avisar-nao">Agora não</button></div></div>
     <p class="vazio" id="aviso" role="status" hidden></p>
+    <div class="cartao" id="versao-nova" hidden><p id="versao-nova-t"></p><div class="ag-acoes"><button type="button" class="btn btn-principal" id="versao-instalar">Atualizar</button></div></div>
     <div class="cartao" id="lembrete-copia" hidden><p id="lembrete-t"></p><div class="ag-acoes"><button type="button" class="btn btn-principal" data-copia>Guardar cópia</button><button type="button" class="btn btn-claro" id="copia-depois">Amanhã</button></div></div>
 
     <div id="entrada" hidden>
@@ -83,6 +84,12 @@
           <div class="campo"><label for="f-hora">Hora</label><select id="f-hora" class="entrada"></select></div></div>
           <button class="btn btn-claro btn-largo">Fechar</button>
         </form></details>
+      <details class="cartao" id="avisos-app" hidden><summary>Avisos no celular</summary>
+        <p id="avisos-estado"></p>
+        <button type="button" class="btn btn-principal btn-largo" id="avisos-liberar">Deixar os avisos sempre ligados</button>
+        <button type="button" class="btn btn-claro btn-largo" id="avisos-testar" style="margin-top:10px">Testar o aviso</button>
+        <h3>Aplicativo</h3><p class="pequeno" id="versao-atual"></p><button type="button" class="btn btn-claro btn-largo" id="versao-procurar">Procurar atualização</button>
+      </details>
       <details class="cartao" id="copia"><summary>Cópia no Google</summary>
         <p class="muted pequeno">O arquivo vai trancado: o Google guarda, mas não consegue ler. Só abre com as 12 palavras, que não vão junto.</p>
         <p class="pequeno" id="copia-quando"></p>
@@ -103,8 +110,8 @@
       <button type="button" class="btn-texto" id="sair">Apagar deste celular</button>
     </div>
   </main>
-  <script src="assets/js/config.js?v=0.4.13" defer></script>
-  <script src="assets/js/core.js?v=0.4.13" defer></script>
-  <script type="module" src="assets/js/agenda-loja.js?v=0.4.13"></script>
+  <script src="assets/js/config.js?v=0.4.14" defer></script>
+  <script src="assets/js/core.js?v=0.4.14" defer></script>
+  <script type="module" src="assets/js/agenda-loja.js?v=0.4.14"></script>
 </body>
 </html>

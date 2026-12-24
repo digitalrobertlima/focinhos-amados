@@ -85,12 +85,12 @@
       "wss://relay.primal.net",
       "wss://nos.lol",
       "wss://nostr.data.haus",
-      "wss://nostr.mom"
+      "wss://relay.snort.social"
     ],
     "_reservas": "Só para o botão Testar os servidores. O site não usa estes.",
     "reservas": [
       "wss://relay.damus.io",
-      "wss://relay.snort.social",
+      "wss://nostr.mom",
       "wss://offchain.pub",
       "wss://nostr.bitcoiner.social"
     ],
@@ -104,7 +104,7 @@
     },
     "politica": "Se o horário já estiver ocupado, a gente combina outro ou devolve a entrada."
   },
-  "appVersion": "v0.4.13",
+  "appVersion": "v0.4.14",
   "waTemplates": {
     "agendar": "📅 *AGENDAMENTO* — FOCINHOS AMADOS (BH)\n\n🐾 *Pets*\n{petsLista}\n\n⏰ *Quando*\n{dataPreferida} • Chegada: {janela}\n\n🚕 *Como vem*\n{transporte}\n\n👤 *Tutor*\n{tutorNome} • 📞 {tutorTelefone}{videoNota}"
   }
