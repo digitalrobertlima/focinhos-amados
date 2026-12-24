@@ -19,7 +19,7 @@ O lançamento no Bem Prático é manual de propósito: é ali que a loja confere
 
 ## As 12 palavras
 
-- São a chave da agenda, no mesmo padrão das carteiras (BIP-39). São **novas**: nunca use as de uma carteira de Bitcoin.
+- São a chave da agenda, no mesmo padrão das carteiras (BIP-39), com a lista oficial **em português**, sem acento. Palavras em inglês não são aceitas. Muitos outros aplicativos só aceitam a lista em inglês; aqui não faz falta, porque elas só abrem esta agenda. São **novas**: nunca use as de uma carteira de Bitcoin.
 - Ficam no papel, em dois lugares. No celular, ficam trancadas por um PIN.
 - Celular perdido: em outro aparelho, digite as 12 palavras e a agenda volta.
 - Palavras perdidas **e** celular perdido: ninguém recupera.
@@ -116,4 +116,6 @@ O segundo comando é opcional. Sem ele, só há pedidos, sem entrada.
 2. Google Agenda como espelho. Descartado: virava ponto único de falha.
 3. Agenda própria, com aplicativo para a dona, e o Bem Prático como cópia.
 4. Rede Nostr no lugar do serviço central. As 12 palavras combinam com o que a dona já usa.
-5. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.
+5. As 12 palavras passaram do inglês para o português: só a dona usa, e fica mais fácil anotar e digitar.
+6. Telefone fixo retirado do site.
+7. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.

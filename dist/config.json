@@ -94,7 +94,7 @@
     "pix": { "chave": "", "tipo": "", "nome": "" },
     "politica": "Se o horário já estiver ocupado, a gente combina outro ou devolve a entrada."
   },
-  "appVersion": "v0.4.11",
+  "appVersion": "v0.4.12",
   "waTemplates": {
     "agendar": "📅 *AGENDAMENTO* — FOCINHOS AMADOS (BH)\n\n🐾 *Pets*\n{petsLista}\n\n⏰ *Quando*\n{dataPreferida} • Chegada: {janela}\n\n🚕 *Como vem*\n{transporte}\n\n👤 *Tutor*\n{tutorNome} • 📞 {tutorTelefone}{videoNota}"
   }

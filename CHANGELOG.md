@@ -1,7 +1,7 @@
-## 0.4.11
+## 0.4.12
 - Agenda própria da loja, **desligada**: `config.json` → `agendaLoja.ativo`. Desligada, o agendamento não muda e o site não faz nenhum pedido a mais. Guia em `docs/agenda-loja.md`.
 - Sem conta em lugar nenhum: os pedidos vão criptografados para vários servidores Nostr. Só a loja abre.
-- Nova página `agenda.html`, o aplicativo da dona: 12 palavras e PIN, WhatsApp do cliente com a mensagem começada, mudar horário, copiar a ficha para o Bem Prático, marcar e fechar. Funciona sem internet.
+- Nova página `agenda.html`, o aplicativo da dona: 12 palavras em português e PIN, WhatsApp do cliente com a mensagem começada, mudar horário, copiar a ficha para o Bem Prático, marcar e fechar. Funciona sem internet.
 - Entrada por Pix direto na chave da loja, com aviso de que não é o preço do serviço. A dona confere no banco.
 - Telefone fixo retirado do site e da ficha do Google na página inicial, que passa a mostrar o celular da loja.
 - Vagas: até 3 cães por horário, ou 2 se houver tosa (`booking.petsAtSameTime` e `booking.petsComTosa`). **Esta regra vale já ao publicar**, para quem agenda vários pets juntos.
