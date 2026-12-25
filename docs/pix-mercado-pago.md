@@ -50,7 +50,7 @@ Não há banco de dados: a cobrança fica guardada no próprio Mercado Pago, e o
 
 ### Com Pix real, na Oracle (falta fazer, com o Robert)
 
-Uma máquina da Oracle roda o **site de teste e o serviço juntos**, num endereço próprio com HTTPS. O site oficial continua na DigitalOcean e não muda. A montagem foi ensaiada com Docker fora da Oracle; na máquina de verdade ainda não rodou.
+Uma máquina da Oracle roda o **site de teste e o serviço juntos**, num endereço próprio com HTTPS. O site oficial continua na DigitalOcean e não muda. A montagem foi ensaiada com Docker fora da Oracle; na máquina de verdade subiu em 25/12/2026, com HTTPS e o Pix ainda desligado.
 
 Escolhida em 25/12/2026: a de 24 GB (ARM), **só para teste**. Ela já roda outros programas do Robert, que não são tocados: os dois contêineres só usam as portas 80 e 443 e têm teto de 128 MB cada.
 
@@ -63,9 +63,9 @@ bash ~/focinhos-teste/servidor-pix/oracle/subir.sh
 
 Para atualizar: `git -C ~/focinhos-teste pull` e o segundo comando de novo. No fim, o script mostra o endereço. Se ele não abrir por fora, liberar 80 e 443 (TCP) na rede da Oracle.
 
-**2. Webhook.** No Mercado Pago, aplicação "Focinhos Amados", cadastrar `https://ENDEREÇO/api/pix/loja/aviso`, evento **Pagamentos**, e copiar a assinatura secreta.
+**2. Guardar o Access Token de produção:** `bash ~/focinhos-teste/servidor-pix/oracle/ligar-pix.sh token`. O script confere a chave com o Mercado Pago, não mostra na tela e guarda só na máquina.
 
-**3. Ligar o Pix:** `bash ~/focinhos-teste/servidor-pix/oracle/ligar-pix.sh`. Ele pede o Access Token e a assinatura sem mostrar na tela, e guarda só na máquina. O valor começa em R$ 1.
+**3. Guardar a assinatura do webhook:** no Mercado Pago, aplicação "Focinhos Amados", Webhooks, endereço `https://ENDEREÇO/api/pix/loja/aviso`, evento **Pagamentos**. Copiar a assinatura secreta e rodar `bash ~/focinhos-teste/servidor-pix/oracle/ligar-pix.sh assinatura`. Com as duas guardadas, o Pix liga, em R$ 1.
 
 **4. Testar com R$ 1:**
 - [ ] Tela aberta: confirma sozinho.
