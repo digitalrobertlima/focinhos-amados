@@ -78,7 +78,7 @@ O site oficial (v0.4.10) monta a ficha e o cliente envia pelo WhatsApp. Se ele n
 
 ## Depois da versão 0.5: Google Pay
 
-Ideia do Robert (25/12/2026), só anotada: aceitar Google Pay na entrada. Avaliar antes se o Mercado Pago oferece isso no site e quanto custa.
+Ideia do Robert (25/12/2026), só anotada: aceitar Google Pay na entrada, pelo Mercado Pago. Exige liberação do time comercial deles, cadastro aprovado no Google e a API Orders. Só cartão de crédito, em Android com Chrome. Antes dele, faz mais sentido o cartão de crédito comum.
 
 ## 7. Criptomoeda
 
