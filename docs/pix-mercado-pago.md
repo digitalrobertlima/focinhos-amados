@@ -68,7 +68,7 @@ Para atualizar: `git -C ~/focinhos-teste pull` e o segundo comando de novo. No f
 **3. Guardar a assinatura do webhook:** no Mercado Pago, aplicação "Focinhos Amados", Webhooks, endereço `https://ENDEREÇO/api/pix/loja/aviso`, evento **Pagamentos**. Copiar a assinatura secreta e rodar `bash ~/focinhos-teste/servidor-pix/oracle/ligar-pix.sh assinatura`. Com as duas guardadas, o Pix liga, em R$ 1.
 
 **4. Testar com R$ 1:**
-- [ ] Tela aberta: confirma sozinho.
+- [x] Tela aberta: confirma sozinho (25/12/2026).
 - [ ] Tela fechada: ao voltar, está confirmado, e o aviso chegou.
 - [ ] Deixar vencer: nada é confirmado.
 - [ ] Devolver pelo aplicativo do Mercado Pago: o dinheiro volta.
@@ -86,4 +86,5 @@ Para atualizar: `git -C ~/focinhos-teste pull` e o segundo comando de novo. No f
 - **25/12/2026:** criada a aplicação "Focinhos Amados" no Mercado Pago, na conta CPF do Robert, só para teste. A conta da LTDA ainda precisa ter o acesso recuperado.
 - **25/12/2026:** branch `pix-mercado-pago`, a partir da `proposta-pix-sinal`. Serviço e página prontos, desligados. A primeira ideia de hospedagem era a DigitalOcean Functions.
 - **25/12/2026, depois do primeiro teste do Robert:** sem formulário em `/pix`, porque os dados vêm do agendamento; entrada de R$ 35, opcional; teste na Oracle que ele já tem, já que o Bet do Bairro foi só estudo.
+- **25/12/2026, 13h42:** primeiro Pix de verdade, de R$ 1, pago pelo Robert no site de teste. A tela confirmou sozinha. O painel do Mercado Pago mostra um aviso entregue ao servidor, com assinatura aceita (HTTP 200). O painel não diz se esse aviso é o da criação ou o do pagamento: falta conferir com a tela fechada.
 - A versão 0.5 só é montada depois que tudo acima estiver testado.
