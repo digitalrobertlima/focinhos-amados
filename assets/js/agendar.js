@@ -737,6 +737,10 @@
     const chave = agendaLigada() ? '' : String(pay.pixKey || '').trim();
     const quem = S.pets.map((p) => esc(p.nome)).join(' e ');
     const fig = figPet(0);
+    const compromisso = {
+      dia: S.dia, hora: S.hora, titulo: `${S.pets.every(soUnha) ? 'Unha' : 'Banho'}: ${S.pets.map((p) => p.nome).join(' e ')} 🐾`,
+      descricao: `Focinhos Amados — chegada às ${textoHora()}. ${textoTransporte()}`,
+    };
     return {
       semTopo: true,
       corpo: `<div class="final">
@@ -753,8 +757,9 @@
           ${chave ? `<li><h3>Garanta o horário com o sinal</h3><p>${esc(pay.depositNote || 'O sinal é descontado do valor final.')}</p>
             <div class="pix"><span class="pequeno muted">Chave Pix${pay.pixKeyType ? ' (' + esc(pay.pixKeyType) + ')' : ''}${pay.pixHolder ? ' · ' + esc(pay.pixHolder) : ''}</span>
             <code id="pix-chave">${esc(chave)}</code><button type="button" class="btn btn-claro" id="btn-pix">Copiar chave Pix</button></div></li>` : ''}
-          <li><h3>Salve na sua agenda</h3><p>Pra não esquecer. Avisamos 3 horas antes.</p>
-            <button type="button" class="btn btn-claro" id="btn-ics">Salvar na minha agenda</button></li>
+          <li><h3>Salve na sua agenda</h3><p>Pra não esquecer. Abre tudo preenchido, é só tocar em salvar.</p>
+            <a class="btn btn-claro" id="btn-agenda" href="${esc(FA.linkGoogleAgenda(compromisso))}" target="_blank" rel="noopener">Salvar no Google Agenda</a>
+            <button type="button" class="btn-texto" id="btn-ics">Uso outra agenda</button></li>
         </ol>
         <p style="margin-top:18px"><a class="btn-texto" href="./">Voltar ao início</a></p>
       </div>`,
@@ -778,10 +783,8 @@
           try { await navigator.clipboard.writeText(chave); pix.textContent = 'Chave copiada ✓'; } catch (_) { pix.textContent = 'Copie a chave acima'; }
           FA.vibrar(15); setTimeout(() => { pix.textContent = 'Copiar chave Pix'; }, 2500);
         });
-        tela.querySelector('#btn-ics').addEventListener('click', () => FA.baixarIcs({
-          dia: S.dia, hora: S.hora, titulo: `${S.pets.every(soUnha) ? 'Unha' : 'Banho'}: ${S.pets.map((p) => p.nome).join(' e ')} 🐾`,
-          descricao: `Focinhos Amados — chegada às ${textoHora()}. ${textoTransporte()}`,
-        }));
+        tela.querySelector('#btn-ics').addEventListener('click', () => FA.baixarIcs(compromisso));
+
       },
     };
   }

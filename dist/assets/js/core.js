@@ -151,7 +151,18 @@
   /* Plano B do iPhone: chama o aplicativo do WhatsApp direto, sem passar pelo site wa.me. */
   const linkZapApp = (url) => url.replace(/^https:\/\/wa\.me\/(\d+)\?/, 'whatsapp://send?phone=$1&');
 
-  /* Arquivo .ics para "Salvar na minha agenda" (compromisso ativo) */
+  /* Link que abre o Google Agenda com o compromisso preenchido; a pessoa só toca em salvar.
+     O Google não aceita o aviso de 3 horas por link: vale o aviso padrão da agenda de cada um. */
+  function linkGoogleAgenda({ dia, hora, titulo, descricao, minutos = 120 }) {
+    const d = lerYmd(dia); if (!d) return '#';
+    const [h, m] = String(hora || '14:00').split(':').map(Number);
+    const f = (min) => { const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), h, m + min)); return x.toISOString().slice(0, 19).replace(/[-:]/g, ''); };
+    const q = { action: 'TEMPLATE', text: titulo || '', dates: `${f(0)}/${f(minutos)}`, ctz: 'America/Sao_Paulo', details: descricao || '',
+      location: (global.CONFIG && global.CONFIG.business && global.CONFIG.business.addressLine) || '' };
+    return `https://calendar.google.com/calendar/render?${Object.keys(q).map((k) => `${k}=${encodeURIComponent(q[k])}`).join('&')}`;
+  }
+
+  /* Arquivo .ics para quem usa outra agenda (iPhone, Outlook), com aviso 3h antes */
   function baixarIcs({ dia, hora, titulo, descricao, minutos = 120 }) {
     const d = lerYmd(dia); if (!d) return;
     const [h, m] = String(hora || '14:00').split(':').map(Number);
@@ -307,7 +318,7 @@
 
   global.FA = {
     $, byId, esc, vibrar, reduzMovimento, config, perfil, agenda, ymd, lerYmd, dataLonga, DIAS, DIAS_CURTOS, MESES,
-    estadoLoja, rotuloHorario, urlRota, linkZap, linkZapApp, abrirZapNoIphone, ehIOS, medir, baixarIcs, oferecerInstalacao, podeInstalar, instalado, bolhas, confete,
+    estadoLoja, rotuloHorario, urlRota, linkZap, linkZapApp, abrirZapNoIphone, ehIOS, medir, linkGoogleAgenda, baixarIcs, oferecerInstalacao, podeInstalar, instalado, bolhas, confete,
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })(window);
