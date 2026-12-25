@@ -30,7 +30,7 @@ if (!c.includes('[TESTE]')) {
 }
 // Selo novo a cada montagem: sem isto, o celular de quem já abriu o teste continuaria usando os arquivos antigos guardados.
 const v = JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8')).version; const selo = `${v}-t${Date.now().toString(36)}`;
-for (const f of [...fs.readdirSync(raiz).filter((x) => x.endsWith('.html')), 'pix/index.html', 'sw.js', 'config.json', 'assets/js/config.js']) {
+for (const f of [...fs.readdirSync(raiz).filter((x) => x.endsWith('.html')), 'pix/index.html', 'sw.js', 'config.json', ...fs.readdirSync(path.join(raiz, 'assets/js')).filter((x) => /\.m?js$/.test(x)).map((x) => `assets/js/${x}`)]) {
   const arq = path.join(raiz, f); const s = fs.readFileSync(arq, 'utf8');
   const novo = s.split(`?v=${v}`).join(`?v=${selo}`).split(`|| '${v}'`).join(`|| '${selo}'`).replace(/("?appVersion"?\s*:\s*")[^"]*"/, `$1v${selo}"`);
   if (novo !== s) fs.writeFileSync(arq, novo);

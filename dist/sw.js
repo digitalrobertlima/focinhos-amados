@@ -1,5 +1,5 @@
 /* Focinhos Amados — Service Worker
-   HTML e config: rede primeiro (sempre atualizado). Estáticos: cache primeiro, atualizando em segundo plano. */
+   HTML, config e código sem ?v= : rede primeiro (sempre atualizado). O resto: cache primeiro, atualizando em segundo plano. */
 const SW_URL = new URL(self.location.href);
 const V = SW_URL.searchParams.get('v') || '0.4.14';
 const CACHE = `fa-static-${V}`;
@@ -28,7 +28,17 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    const chaves = await caches.keys();
+    const chaves = await caches.keys(); const novo = await caches.open(CACHE);
+    // A primeira abertura depois de atualizar ainda passa pela versão antiga: aproveita o que ela já guardou desta, para abrir sem internet.
+    for (const k of chaves.filter((x) => x.startsWith('fa-static-') && x !== CACHE)) {
+      const velho = await caches.open(k);
+      for (const r of await velho.keys()) {
+        if (await novo.match(r)) continue;
+        const x = await velho.match(r); if (!x) continue;
+        const desta = new URL(r.url).search === q || (/\.html$/.test(new URL(r.url).pathname) && (await x.clone().text()).includes(q));
+        if (desta) await novo.put(r, x);
+      }
+    }
     await Promise.all(chaves.filter((k) => k.startsWith('fa-static-') && k !== CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
@@ -42,7 +52,8 @@ self.addEventListener('fetch', (e) => {
 
   const ehHtml = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
   const ehConfig = url.pathname.endsWith('/config.json');
-  if (ehHtml || ehConfig) {
+  const semVersao = /\.(m?js|css)$/.test(url.pathname) && !url.search; // guardado, poderia ser de outra versão
+  if (ehHtml || ehConfig || semVersao) {
     e.respondWith((async () => {
       try {
         const fresco = await fetch(req);
@@ -52,6 +63,7 @@ self.addEventListener('fetch', (e) => {
         const guardado = await caches.match(req, { ignoreSearch: ehHtml });
         if (guardado) return guardado;
         if (ehHtml) return (await caches.match('./index.html')) || Response.error();
+        if (semVersao) return Response.error();
         return new Response('{}', { headers: { 'Content-Type': 'application/json' } });
       }
     })());

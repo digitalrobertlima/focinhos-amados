@@ -2,10 +2,10 @@
    - As 12 palavras são a chave de tudo. Ficam neste celular, trancadas por um PIN.
    - A agenda fica criptografada neste celular (abre sem internet) e em vários servidores Nostr (só estas palavras abrem).
    Guia: docs/agenda-loja.md */
-import { generateSeedWords, privateKeyFromSeedWords, validateWords, wordlist } from './vendor/nostr-palavras.mjs';
-import { getPublicKey, finalizeEvent } from './vendor/nostr.mjs';
-import * as N from './loja-nucleo.mjs';
-import { publicar, buscar } from './loja-rede.mjs';
+import { generateSeedWords, privateKeyFromSeedWords, validateWords, wordlist } from './vendor/nostr-palavras.mjs?v=0.4.14';
+import { getPublicKey, finalizeEvent } from './vendor/nostr.mjs?v=0.4.14';
+import * as N from './loja-nucleo.mjs?v=0.4.14';
+import { publicar, buscar } from './loja-rede.mjs?v=0.4.14';
 
 const APP = window.AppAndroid || null; // só existe dentro do aplicativo Android (pasta android/)
 if (APP) Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => APP.copiar(t) } });
@@ -67,7 +67,7 @@ async function conferirEntradas() {
   const quais = lista().filter((i) => doMP(i) && !i.mao && i.dia >= hoje() && !['vencido', 'devolvido'].includes(i.mp) && !(i.mp === 'pago' && Date.now() - (vistos.get(i.id) || 0) < 18e5));
   if (!quais.length) return;
   try {
-    const { chamar } = await import('./pix-cobranca.mjs');
+    const { chamar } = await import('./pix-cobranca.mjs?v=0.4.14');
     for (let k = 0; k < quais.length; k += 10) {
       const lote = quais.slice(k, k + 10);
       const r = await Promise.race([chamar('conferir', { entradas: lote.map((i) => ({ codigo: i.codigo, centavos: i.pix })) }), new Promise((_, nao) => { setTimeout(() => nao(new Error('demorou')), 8000); })]);
@@ -458,7 +458,7 @@ async function guardarAplicativo() {
   await Promise.all([fetch(location.pathname, { headers: { Accept: 'text/html' } }), ...new Set(usados)].map((u) => (typeof u === 'string' ? fetch(u) : u)));
 }
 async function abrir() { await entrar(palavras); pintarHoras(); desenhar(); $('ligar-site').hidden = pub === cfg().chave; $('meu-codigo').textContent = pub; sincronizar(); if (APP) { APP.vigiar(pub, JSON.stringify(cfg().relays)); pintarAvisos(); setInterval(pintarAvisos, 3000); } if (!APP) guardarAplicativo().catch(() => { /* fica para a próxima */ }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
-async function ocupar(form, fn) { const b = form.querySelector('button'); b.disabled = true; avisar(''); try { await fn(); } catch (e) { avisar(e.message); } finally { b.disabled = false; } }
+async function ocupar(form, fn) { const b = form.querySelector('button'); b.disabled = true; avisar(''); try { await fn(); } catch (e) { const defeito = e instanceof TypeError || e instanceof ReferenceError; if (defeito) console.error(e); avisar(defeito ? 'A agenda não abriu direito. Feche esta página e abra de novo. Nada foi apagado.' : e.message); } finally { b.disabled = false; } }
 
 function iniciar() {
   if (!(cfg().relays || []).length || !window.crypto || !crypto.subtle) { avisar('Este navegador não consegue abrir a agenda.'); return; }

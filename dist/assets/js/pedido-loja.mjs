@@ -1,7 +1,7 @@
 /* Lado do cliente: manda o pedido criptografado para a loja e monta o Pix. Só é carregado com agendaLoja.ativo = true. */
-import qrcode from './vendor/qrcode.mjs';
-import { envelopar, lerDocVagas, somarReservas, aplicarRegras, novoId, sortearCodigo, codigoPix, chavePix, KIND_DOC, D_VAGAS } from './loja-nucleo.mjs';
-import { publicar, buscar } from './loja-rede.mjs';
+import qrcode from './vendor/qrcode.mjs?v=0.4.14';
+import { envelopar, lerDocVagas, somarReservas, aplicarRegras, novoId, sortearCodigo, codigoPix, chavePix, KIND_DOC, D_VAGAS } from './loja-nucleo.mjs?v=0.4.14';
+import { publicar, buscar } from './loja-rede.mjs?v=0.4.14';
 export { novoId, sortearCodigo };
 
 const cfg = () => window.CONFIG.agendaLoja;
@@ -9,7 +9,7 @@ let base = null; let regras = null; // config.json como veio, e a última mudan�
 /* Vagas ocupadas e as regras (limites, dias e horários) que valem agora. */
 export async function vagas() {
   const c = cfg();
-  const api = (window.CONFIG.pixSite || {}).api; const pagos = !api || api === 'simulado' ? Promise.resolve([]) : import('./pix-cobranca.mjs').then((M) => Promise.race([M.reservados(), new Promise((_, nao) => { setTimeout(() => nao(new Error('demorou')), 6000); })])).catch(() => []);
+  const api = (window.CONFIG.pixSite || {}).api; const pagos = !api || api === 'simulado' ? Promise.resolve([]) : import('./pix-cobranca.mjs?v=0.4.14').then((M) => Promise.race([M.reservados(), new Promise((_, nao) => { setTimeout(() => nao(new Error('demorou')), 6000); })])).catch(() => []);
   const { eventos } = await buscar(c.relays, [{ kinds: [KIND_DOC], authors: [c.chave], '#d': [D_VAGAS], limit: 1 }], { ms: 5000 });
   const doc = lerDocVagas(eventos, c.chave);
   base = base || { ...window.CONFIG.booking }; regras = doc.regras || regras;

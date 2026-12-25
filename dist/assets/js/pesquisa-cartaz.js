@@ -1,6 +1,6 @@
 /* Cartaz com QR da pesquisa de clientes: QR gerado no aparelho (vendor/qrcode.mjs, licença MIT). */
-import qrcode from "./vendor/qrcode.mjs";
-import { linkAvaliacao } from "./avaliacao-google.js";
+import qrcode from "./vendor/qrcode.mjs?v=0.4.14";
+import { linkAvaliacao } from "./avaliacao-google.js?v=0.4.14";
 
 export const ENDERECO = "https://focinhosamados.com.br/pesquisa.html";
 

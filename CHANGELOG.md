@@ -8,6 +8,7 @@
 - Agenda da loja: Pix pago que não está na agenda ganha o botão "Pôr na agenda". Agenda nova, ainda sem ligação com o site, avisa e mostra o botão do código.
 - Agenda da loja: as 12 palavras podem ser guardadas no Google num arquivo trancado por senha (AES-256, senha só no celular), e abertas de volta em outro celular.
 - Servidores da agenda: `relay.snort.social` não entregou o pedido no teste em celular e virou reserva; `offchain.pub` entrou no lugar.
+- Atualização do site: o celular não mistura mais arquivo novo com antigo guardado. Todo `import` leva `?v=` (o `set-version` troca sozinho) e o teste reprova se faltar.
 - Testes: `npm run test:pix`.
 
 ## 0.4.14

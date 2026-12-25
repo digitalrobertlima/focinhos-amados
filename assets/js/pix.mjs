@@ -1,6 +1,6 @@
 /* Página /pix: paga depois a entrada de um horário já pedido no site. Os dados vêm do agendamento guardado neste aparelho: nada para preencher.
    Guia: docs/pix-mercado-pago.md */
-import { valor, cobrar, htmlPix, vigiar } from './pix-cobranca.mjs';
+import { valor, cobrar, htmlPix, vigiar } from './pix-cobranca.mjs?v=0.4.14';
 
 const CHAVE = 'fa:pix:v1'; const FA = window.FA; const esc = FA.esc;
 const alvo = document.getElementById('pix-conteudo');
@@ -40,7 +40,7 @@ function telaResumo(d, centavos) {
 async function ligarNaAgenda(p) { // para a loja ver a entrada no horário certo
   if (p.ligado || !p.dados.pedido || !(window.CONFIG.agendaLoja || {}).ativo) return;
   try {
-    await (await import('./pedido-loja.mjs')).ligarEntrada({ pedido: p.dados.pedido, dia: p.dados.dia, pix: p.centavos, codigo: p.codigo });
+    await (await import('./pedido-loja.mjs?v=0.4.14')).ligarEntrada({ pedido: p.dados.pedido, dia: p.dados.dia, pix: p.centavos, codigo: p.codigo });
     p.ligado = true; const g = ler(); if (g && g.id === p.id) guardar({ ...g, ligado: true });
   } catch { /* tenta de novo quando a pessoa voltar; o código também vai no WhatsApp */ }
 }

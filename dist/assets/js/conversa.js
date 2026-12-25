@@ -2,7 +2,7 @@
    Usada pela pesquisa de clientes e pela conversa com a dona.
    Nada vai para a internet: o único envio é o link do WhatsApp, e só quando a pessoa toca no botão.
    Todo texto entra por textContent (nunca vira HTML). */
-import { criarNucleo, limparTexto, MAX_TEXTO } from "./conversa-nucleo.js";
+import { criarNucleo, limparTexto, MAX_TEXTO } from "./conversa-nucleo.js?v=0.4.14";
 
 const $ = (id) => document.getElementById(id);
 const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

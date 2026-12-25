@@ -208,6 +208,24 @@ await caso('só cortar a unha não tem entrada', async () => { const p = await a
 await caso('/pix sem agendamento manda agendar; desligada (como vai para o site) não chama o serviço', async () => {
   const p = await abrir(S); await texto(p, 'Primeiro, escolha o seu horário'); await semSobra(p); const n = MP.pedidos; const q = await abrir(D); await texto(q, 'não está disponível'); assert.equal(MP.pedidos, n); await semSobra(q);
 });
+await caso('site atualizado: quem já tinha a versão antiga guardada nunca mistura arquivos, e continua abrindo sem internet', async () => {
+  // todo import e toda página carregam o número da versão; sem isso o celular pega o arquivo antigo guardado
+  const v = JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8')).version; const js = fs.readdirSync(path.join(raiz, 'assets/js')).filter((f) => /\.m?js$/.test(f)).map((f) => `assets/js/${f}`);
+  for (const f of js) for (const [t] of fs.readFileSync(path.join(raiz, f), 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']\.[^"']+["']/g)) assert.ok(t.includes(`.js?v=${v}`) || t.includes(`.mjs?v=${v}`), `${f}: ${t}`);
+  for (const f of [...fs.readdirSync(raiz).filter((x) => x.endsWith('.html')), 'pix/index.html']) for (const [t] of fs.readFileSync(path.join(raiz, f), 'utf8').matchAll(/(?:src|href)="[^":]*\.(?:m?js|css)[^"]*"/g)) assert.ok(t.endsWith(`?v=${v}"`), `${f}: ${t}`);
+  // um celular de verdade: abre a versão 1, o site muda, abre a versão 2
+  const novo = fs.mkdtempSync(path.join(os.tmpdir(), 'fa-pixn-')); execFileSync('cp', ['-r', `${copia}/.`, novo]); const troca = (f, a, b) => { const x = path.join(novo, f); const s = fs.readFileSync(x, 'utf8'); assert.ok(s.includes(a), f); fs.writeFileSync(x, s.replace(a, b)); };
+  troca('assets/js/loja-nucleo.mjs', 'export function lerRegras', 'export const NOVIDADE = 2;\nexport function lerRegras'); troca('assets/js/agenda-loja.js', "const APP = ", "if (N.NOVIDADE !== 2) throw new Error('arquivos misturados'); document.documentElement.dataset.novo = '1';\nconst APP = ");
+  execFileSync('node', [path.join(raiz, 'tools/versao-teste.js')], { env: { ...process.env, RAIZ: novo } }); let pasta = teste;
+  const s = http.createServer((q, r) => { const f = path.join(pasta, new URL(q.url, 'http://x').pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); return r.end(fs.readFileSync(f)); }).listen(0); await new Promise((ok) => { s.on('listening', ok); });
+  const n2 = await puppeteer.launch({ args: ['--no-sandbox'], headless: true }); try {
+    const p = await n2.newPage(); const erros = []; p.on('pageerror', (e) => erros.push(String(e))); const url = `${base(s)}/agenda.html`; const pronta = () => p.waitForSelector('#e-inicio:not([hidden])', { timeout: 15000 });
+    await p.goto(url); await pronta(); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller); await p.reload(); await pronta(); await new Promise((ok) => { setTimeout(ok, 1500); });
+    assert.ok(await p.evaluate(async () => { for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (r.url.includes('loja-nucleo.mjs')) return true; return false; }), 'a versão antiga não ficou guardada: o teste não prova nada');
+    pasta = novo; await p.reload(); await pronta(); assert.deepEqual(erros, []); assert.equal(await p.evaluate(() => document.documentElement.dataset.novo), '1');
+    await p.waitForFunction(async () => (await caches.keys()).length === 1, { timeout: 15000, polling: 500 }); s.close(); s.closeAllConnections(); await p.reload(); await pronta(); assert.equal(await p.evaluate(() => document.documentElement.dataset.novo), '1'); assert.deepEqual(erros, []);
+  } finally { await n2.close(); s.close(); }
+});
 await caso('versão de teste: faixa, Pix de mentira e nenhuma chamada ao serviço', async () => {
   const n = MP.pedidos; const p = await ateEntrada(T); assert.ok(await p.$('#faixa-teste')); await toca(p, 'Pagar entrada'); await toca(p, 'Simular Pix vencido'); await toca(p, 'Gerar outro Pix'); await toca(p, 'Simular pagamento'); await naTela(p, 'final'); await texto(p, 'paga ✓'); assert.equal(MP.pedidos, n); assert.match(await zap(p), /\[TESTE\]/); await semSobra(p);
 });

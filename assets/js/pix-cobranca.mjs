@@ -1,12 +1,12 @@
 /* Cobrança por Pix pelo Mercado Pago, usada no fim do agendamento e na página /pix.
    O valor vem do serviço e quem diz que caiu é o Mercado Pago. Guia: docs/pix-mercado-pago.md */
-import qrcode from './vendor/qrcode.mjs';
+import qrcode from './vendor/qrcode.mjs?v=0.4.14';
 
 const esc = (v) => window.FA.esc(v);
 const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const api = () => (window.CONFIG.pixSite || {}).api || '';
 const ehTeste = () => api() === 'simulado';
-const simulado = () => import('./pix-simulado.mjs');
+const simulado = () => import('./pix-simulado.mjs?v=0.4.14');
 
 export async function chamar(acao, dados = {}) {
   if (ehTeste()) return (await simulado()).chamar(acao, dados);

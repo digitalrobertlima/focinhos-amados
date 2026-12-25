@@ -78,13 +78,17 @@ function change(p, ok){ if(ok) changes.push(path.relative(repo, p)); }
 
 // 5) HTML fallbacks -> <span data-bind="version">vX.Y.Z</span>
 {
-  const htmlFiles = ['index.html','404.html','agendar.html','sobre.html','fidelidade.html','painel.html','agenda.html','pix/index.html']
-    .map(f=> path.join(repo, f)).filter(f=> fs.existsSync(f));
+  const htmlFiles = [...fs.readdirSync(repo).filter(f=> f.endsWith('.html')).map(f=> path.join(repo, f)), path.join(repo, 'pix', 'index.html')];
   for(const f of htmlFiles){
     let ok = upd(f, /(<span\s+data-bind=\"versao\">)v?\d+\.\d+\.\d+(<\/span>)/g, `$1${DISP}$2`);
     ok = upd(f, /(\.(?:m?js|css)\?v=)\d+\.\d+\.\d+/g, `$1${NUM}`) || ok; // cache-busting dos assets
     change(f, ok);
   }
+}
+
+// 5b) Módulos: cada import leva o mesmo ?v= da página. Sem isso, o celular mistura arquivo novo com arquivo antigo guardado.
+for(const f of fs.readdirSync(path.join(repo, 'assets', 'js')).filter(f=> /\.m?js$/.test(f)).map(f=> path.join(repo, 'assets', 'js', f))){
+  change(f, upd(f, /(\.m?js\?v=)\d+\.\d+\.\d+/g, `$1${NUM}`));
 }
 
 // 6) package.json -> version (numeric)

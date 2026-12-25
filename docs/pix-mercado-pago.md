@@ -123,4 +123,5 @@ O servidor nunca recebe as palavras: a agenda assina o pedido e ele confere com 
   - Limite confirmado pelo Robert: 3 cães por horário, 2 se houver tosa.
 - **25/12/2026, pedidos do Robert:** nenhum dado de Pix pode se perder, e a mãe tem controle total pelas 12 palavras.
 - **25/12/2026, pedido do Robert:** a mãe muda o limite de cães e os horários pela agenda. Feito e testado só no computador. As 12 palavras de teste ficaram anotadas na loja: vamos criar outras em casa.
+- **25/12/2026, 15h15:** depois de atualizar o teste, a agenda parou no PIN com "N.aplicarRegras is not a function". Causa, repetida no computador: os arquivos chamados por outros arquivos não levavam o número da versão, e o celular usou um antigo guardado. Consertado: todos levam. Vale para o site oficial na versão 0.5, inclusive para quem já tem a versão antiga guardada.
 - A versão 0.5 só é montada depois que tudo acima estiver testado.

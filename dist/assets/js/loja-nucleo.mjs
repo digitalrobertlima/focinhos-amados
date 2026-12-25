@@ -1,5 +1,5 @@
 /* Regras da agenda da loja, sem tela e sem rede (usadas pelo site, pelo aplicativo da dona e pelos testes). */
-import { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent, getEventHash, nip44 } from './vendor/nostr.mjs';
+import { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent, getEventHash, nip44 } from './vendor/nostr.mjs?v=0.4.14';
 
 export const DIA = /^\d{4}-\d{2}-\d{2}$/;
 export const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;

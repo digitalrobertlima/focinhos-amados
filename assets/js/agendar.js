@@ -617,10 +617,10 @@
   const cfgLoja = () => (window.CONFIG && window.CONFIG.agendaLoja) || {};
   const agendaLigada = () => cfgLoja().ativo === true && /^[0-9a-f]{64}$/.test(cfgLoja().chave || '') && (cfgLoja().relays || []).length > 0;
   const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const modLoja = () => import('./pedido-loja.mjs');
+  const modLoja = () => import('./pedido-loja.mjs?v=0.4.14');
   /* Entrada pelo Mercado Pago (config.json → pixSite). Sempre opcional. Fora do ar, vale o Pix direto na chave da loja, se houver. */
   const comMP = () => !!((window.CONFIG && window.CONFIG.pixSite) || {}).api;
-  const modMP = () => import('./pix-cobranca.mjs');
+  const modMP = () => import('./pix-cobranca.mjs?v=0.4.14');
   const itensDoPedido = () => { const pl = planoAtual(); return S.pets.map((p, i) => ({ hora: pl[i], tosa: temTosa(p), pet: p.nome.trim(), unha: soUnha(p) })); };
   const vagasPagas = () => itensDoPedido().filter((v) => !v.unha).map(({ hora, tosa }) => ({ hora, tosa }));
   async function carregarVagas() {

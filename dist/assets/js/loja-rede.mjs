@@ -1,5 +1,5 @@
 /* Conversa com vários servidores (relays) Nostr ao mesmo tempo. Nenhum é obrigatório: se um cair, os outros respondem. */
-import { finalizeEvent, verifyEvent } from './vendor/nostr.mjs';
+import { finalizeEvent, verifyEvent } from './vendor/nostr.mjs?v=0.4.14';
 
 function sessao(url, { sk, ms, aoAbrir, aoReceber, porque = () => {}, privado = false }) {
   return new Promise((resolve) => {
