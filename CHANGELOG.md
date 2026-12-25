@@ -1,3 +1,6 @@
+## 0.4.11
+- Fim do agendamento: o botão da agenda agora abre o Google Agenda com o compromisso preenchido, em vez de baixar um arquivo. Quem usa outra agenda (iPhone, Outlook) toca em "Uso outra agenda" e recebe o arquivo de antes. Pelo Google, o aviso é o padrão da agenda da pessoa: o link não aceita o de 3 horas antes.
+
 ## 0.4.10
 - Tosa pausada até 04/01/2027: quem escolhe "Banho e tosa" só vê dias a partir de 4 de janeiro, com o aviso na tela. Banho e corte de unha continuam normais. Regra nova em `config.json` → `booking.tosaVolta`; ela se desliga sozinha na data.
 - Sem atendimento em 31/12, 01/01, 02/01 e 03/01 (`booking.closedDates`).
