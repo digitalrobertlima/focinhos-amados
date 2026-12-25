@@ -1,4 +1,4 @@
-# Site de teste + serviço do Pix. Leve de propósito: a máquina tem 1 GB de memória e nada é instalado aqui.
+# Site de teste + serviço do Pix. Leve de propósito, e sem instalar dependências.
 FROM node:22-alpine AS montar
 WORKDIR /repo
 COPY . .

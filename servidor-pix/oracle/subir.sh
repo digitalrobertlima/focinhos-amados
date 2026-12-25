@@ -4,7 +4,17 @@ set -euo pipefail
 cd "$(dirname "$0")"
 parar() { echo; echo "PAROU: $1"; exit 1; }
 command -v docker >/dev/null || parar "não achei o Docker."
-docker compose version >/dev/null 2>&1 || parar "falta o 'docker compose' nesta máquina."
+# Instala só as duas peças do Docker que faltarem. "--no-upgrade" não atualiza nenhum desses pacotes que já exista.
+tem_pecas() { docker compose version >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1; }
+if ! tem_pecas; then
+  echo "Falta uma peça do Docker. Instalando..."
+  sudo apt-get update -qq || true
+  if dpkg -s docker-ce-cli >/dev/null 2>&1; then pecas="docker-compose-plugin docker-buildx-plugin"; else pecas="docker-compose-v2 docker-buildx"; fi
+  # NEEDRESTART_MODE=l: só lista, não reinicia os outros programas da máquina.
+  sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -q --no-upgrade --no-install-recommends --no-remove $pecas || parar "não consegui instalar a peça do Docker. Mande um print."
+  tem_pecas || parar "instalei a peça, mas o Docker não a reconheceu. Mande um print."
+fi
+docker info >/dev/null 2>&1 || parar "o Docker está desligado, ou este usuário não pode usá-lo. Mande um print."
 livre=$(df -Pk / | awk 'NR==2 {print $4}')
 [ "$livre" -gt 2000000 ] || parar "pouco espaço no disco. Preciso de 2 GB livres."
 if [ -z "$(docker compose ps -q porta 2>/dev/null || true)" ] && ss -Htln | awk '{print $4}' | grep -qE ':(80|443)$'; then
