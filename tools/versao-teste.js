@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const raiz = process.env.RAIZ ? path.resolve(process.env.RAIZ) : path.resolve(__dirname, '..');
-const FAIXA = '<div id="faixa-teste" style="background:#7a1f00;color:#fff;text-align:center;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px">Versão de teste. Não é o site oficial.</div>';
+const FAIXA = '<style>.wz{min-height:calc(100dvh - 36px)!important}</style><div id="faixa-teste" style="position:sticky;top:0;z-index:70;background:#7a1f00;color:#fff;text-align:center;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px">Teste: não entra na agenda da loja</div>';
 for (const f of [...fs.readdirSync(raiz).filter((x) => x.endsWith('.html')), 'pix/index.html']) {
   const arq = path.join(raiz, f); let s = fs.readFileSync(arq, 'utf8');
   s = s.replace(/^[ \t]*<script[^>]*(?:googletagmanager\.com\/gtm\.js|assets\/js\/google-tag\.js|assets\/js\/pixel\.js)[^>]*><\/script>\r?\n/gm, '');
