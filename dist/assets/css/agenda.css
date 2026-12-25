@@ -59,3 +59,9 @@ textarea.entrada{ width: 100%; }
 .ag-pix small{ grid-column: 1 / -1; color: var(--suave); }
 .ag-pix b:last-of-type{ white-space: nowrap; }
 #pg-ajustes .btn{ margin-top: 12px; }
+.ag-chips{ display: flex; flex-wrap: wrap; gap: 8px; }
+.ag-chips button{ min-width: 72px; min-height: 48px; padding: 8px 12px; border: 2px solid var(--linha); border-radius: 14px; background: #fff; font: inherit; font-weight: 800; color: var(--suave); }
+.ag-chips button[aria-pressed="true"]{ border-color: var(--verde); background: var(--menta-2); color: var(--verde-noite); }
+#rg .btn{ margin-top: 12px; }
+#rg-padrao{ display: block; margin: 8px auto 0; }
+.ag-pix .btn{ grid-column: 1 / -1; margin-top: 8px; }

@@ -4,6 +4,8 @@
 - "Apagar meus dados" também apaga o Pix em aberto.
 - Quem paga a entrada fica com o horário guardado, sem ninguém marcar à mão. A agenda mostra pago, vencido ou devolvido e avisa se dois pagarem o mesmo lugar.
 - Agenda da loja: "Pagamentos e entrada" mostra todos os Pix, pausa a entrada e muda o valor. Só abre com as 12 palavras. O servidor guarda um registro próprio que não se apaga ao atualizar.
+- Agenda da loja: "Limites e horários" muda o limite de cães e de tosas, os dias e horários de atendimento, as datas fechadas e a volta da tosa. O site obedece em instantes, sem publicar nada.
+- Agenda da loja: Pix pago que não está na agenda ganha o botão "Pôr na agenda". Agenda nova, ainda sem ligação com o site, avisa e mostra o botão do código.
 - Testes: `npm run test:pix`.
 
 ## 0.4.14

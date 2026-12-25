@@ -395,7 +395,7 @@
               const d = FA.lerYmd(y); if (!d) return;
               if (y < hoje) { err.textContent = 'Essa data já passou.'; return; }
               if (y > max) { err.textContent = 'Dá pra agendar com até 3 meses de antecedência.'; return; }
-              if (r.closedWeekdays.includes(d.getDay())) { err.textContent = 'Domingo a gente não abre. Escolha outro dia.'; return; }
+              if (r.closedWeekdays.includes(d.getDay())) { err.textContent = `${['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][d.getDay()]} a gente não abre. Escolha outro dia.`; return; }
               if ((r.closedDates || []).includes(y)) { err.textContent = 'Nesse dia a loja não abre. Escolha outro dia.'; return; }
               if (volta && y < volta) { err.textContent = `A tosa volta dia ${voltaTxt(volta)}. Escolha a partir desse dia, ou volte e peça só banho.`; return; }
               if (!horariosDo(y).length) { err.textContent = 'Esse dia não tem mais horário. Escolha outro.'; return; }
@@ -625,7 +625,10 @@
   const vagasPagas = () => itensDoPedido().filter((v) => !v.unha).map(({ hora, tosa }) => ({ hora, tosa }));
   async function carregarVagas() {
     if (S.pedido) return; // o pedido já foi: o próprio horário, já guardado, não pode parecer ocupado
-    try { window.CONFIG.booking.busy = await (await modLoja()).vagas(); } catch (_) { /* sem isso, a dona resolve na confirmação */ }
+    try {
+      const retrato = () => JSON.stringify({ ...window.CONFIG.booking, busy: 0 }); const antes = retrato(); Object.assign(window.CONFIG.booking, await (await modLoja()).vagas());
+      if (['dia', 'hora'].includes(atual().id) && retrato() !== antes) { if (S.hora && !horariosDo(S.dia).includes(S.hora)) S.hora = ''; desenhar(); } // a regra mudou enquanto escolhia: mostra o certo. Vaga nova não redesenha, para não engolir o toque; ela é conferida antes de enviar
+    } catch (_) { /* sem isso, a dona resolve na confirmação */ }
   }
   const avisoEntrada = (valor) => `<div class="entrada-aviso"><strong>${valor} é só a entrada, não é o preço do serviço.</strong><span>Ela é descontada do valor final.</span></div>`;
   const EXPLICA_ENTRADA = '<p class="wz-dica pequeno" id="ped-explica">O valor final é fechado no fim do serviço. Ele muda com o porte, o pelo e o que o pet precisar, como hidratação ou um corte específico. A gente avisa você antes de fazer qualquer extra.</p>';
@@ -659,7 +662,7 @@
         };
         const falhou = () => { opcoes.hidden = false; area.innerHTML = '<p class="vazio">Não consegui enviar agora. Tente de novo ou toque em “Pedir sem entrada”.</p>'; };
         const encheu = () => {
-          area.innerHTML = '<p class="vazio">Outra pessoa acabou de garantir este horário. Nada foi cobrado.</p><p><button type="button" class="btn btn-principal btn-largo" id="ped-hora">Escolher outro horário</button></p>';
+          area.innerHTML = '<p class="vazio">Este horário acabou de ficar indisponível. Nada foi cobrado.</p><p><button type="button" class="btn btn-principal btn-largo" id="ped-hora">Escolher outro horário</button></p>';
           area.querySelector('#ped-hora').addEventListener('click', () => { S.hora = ''; editando = true; ir({ id: horariosDo(S.dia).length ? 'hora' : 'dia', i: 0 }, 'tras'); });
         };
         const pagarMP = async () => {
@@ -724,6 +727,7 @@
         };
         const semPix = async () => {
           opcoes.hidden = true; area.innerHTML = '<p class="wz-dica">Enviando seu pedido…</p>';
+          if (!S.pedido && !horariosDo(S.dia).includes(S.hora)) { encheu(); return; }
           try { if (!S.pedido || S.pedido.pix) await mandar(await modLoja(), 0); }
           catch (_) { S.pedido = null; } // tudo fora do ar: segue pelo WhatsApp, como sempre
           if (aqui()) finalizar();

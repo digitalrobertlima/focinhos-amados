@@ -25,6 +25,7 @@
     <div class="cartao" id="avisar" role="status" hidden><p id="avisar-t"></p><div class="ag-acoes"><a class="btn btn-zap" id="avisar-zap" target="_blank" rel="noopener">Avisar no WhatsApp</a><button type="button" class="btn btn-claro" id="avisar-nao">Agora não</button></div></div>
     <p class="vazio" id="aviso" role="status" hidden></p>
     <div class="cartao" id="versao-nova" hidden><p id="versao-nova-t"></p><div class="ag-acoes"><button type="button" class="btn btn-principal" id="versao-instalar">Atualizar</button></div></div>
+    <div class="cartao" id="ligar-site" hidden><p><b>Esta agenda ainda não recebe os pedidos do site.</b> Copie o código e mande para quem cuida do site. Pode mandar por mensagem: ele não abre a agenda.</p><button type="button" class="btn btn-principal btn-largo" id="ligar-copiar">Copiar o código desta agenda</button></div>
     <div class="cartao" id="lembrete-copia" hidden><p id="lembrete-t"></p><div class="ag-acoes"><button type="button" class="btn btn-principal" data-copia>Guardar cópia</button><button type="button" class="btn btn-claro" id="copia-depois">Amanhã</button></div></div>
 
     <div id="entrada" hidden>
@@ -88,6 +89,20 @@
         <button type="button" class="btn btn-principal btn-largo" id="avisos-liberar">Deixar os avisos sempre ligados</button>
         <button type="button" class="btn btn-claro btn-largo" id="avisos-testar" style="margin-top:10px">Testar o aviso</button>
         <h3>Aplicativo</h3><p class="pequeno" id="versao-atual"></p><button type="button" class="btn btn-claro btn-largo" id="versao-procurar">Procurar atualização</button>
+      </details>
+      <details class="cartao" id="regras"><summary>Limites e horários</summary>
+        <p class="muted pequeno">Vale para os novos pedidos do site. O que já está marcado não muda.</p>
+        <form id="rg">
+          <div class="campo"><label for="rg-caes">Cães no mesmo horário, só banho</label><input id="rg-caes" class="entrada" type="number" inputmode="numeric" min="1" max="20" required></div>
+          <div class="campo"><label for="rg-comtosa">Cães no mesmo horário, se um deles for tosa</label><input id="rg-comtosa" class="entrada" type="number" inputmode="numeric" min="1" max="20" required></div>
+          <div class="campo"><label for="rg-tosas">Tosas no mesmo horário</label><input id="rg-tosas" class="entrada" type="number" inputmode="numeric" min="1" max="10" required></div>
+          <h3>Dias em que atende</h3><div class="ag-chips" id="rg-dias" role="group" aria-label="Dias em que atende"></div>
+          <h3>Horários de chegada</h3><p class="muted pequeno">Verde: o site oferece. Toque para ligar ou desligar.</p><div class="ag-chips" id="rg-horas" role="group" aria-label="Horários de chegada"></div>
+          <div id="rg-datas" hidden><h3>Datas fechadas</h3><p class="muted pequeno">Toque para reabrir. Para fechar outra data, use “Fechar um horário ou o dia”.</p><div class="ag-chips" id="rg-fechadas" role="group" aria-label="Datas abertas"></div></div>
+          <div class="campo"><label for="rg-tosa">Tosa parada até quando? Primeiro dia em que ela volta. Vazio: tosa normal.</label><input id="rg-tosa" class="entrada" type="date"></div>
+          <p class="pequeno" id="rg-situacao" role="status"></p>
+          <button class="btn btn-principal btn-largo">Salvar</button>
+          <button type="button" class="btn-texto" id="rg-padrao">Voltar ao padrão do site</button></form>
       </details>
       <details class="cartao" id="pagamentos" hidden><summary>Pagamentos e entrada</summary>
         <p class="pequeno" id="pg-situacao" role="status"></p>

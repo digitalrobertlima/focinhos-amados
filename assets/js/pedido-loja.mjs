@@ -1,15 +1,19 @@
 /* Lado do cliente: manda o pedido criptografado para a loja e monta o Pix. Só é carregado com agendaLoja.ativo = true. */
 import qrcode from './vendor/qrcode.mjs';
-import { envelopar, lerDocVagas, somarReservas, novoId, sortearCodigo, codigoPix, chavePix, KIND_DOC, D_VAGAS } from './loja-nucleo.mjs';
+import { envelopar, lerDocVagas, somarReservas, aplicarRegras, novoId, sortearCodigo, codigoPix, chavePix, KIND_DOC, D_VAGAS } from './loja-nucleo.mjs';
 import { publicar, buscar } from './loja-rede.mjs';
 export { novoId, sortearCodigo };
 
 const cfg = () => window.CONFIG.agendaLoja;
+let base = null; let regras = null; // config.json como veio, e a última mudança da dona que deu para ler
+/* Vagas ocupadas e as regras (limites, dias e horários) que valem agora. */
 export async function vagas() {
   const c = cfg();
   const api = (window.CONFIG.pixSite || {}).api; const pagos = !api || api === 'simulado' ? Promise.resolve([]) : import('./pix-cobranca.mjs').then((M) => Promise.race([M.reservados(), new Promise((_, nao) => { setTimeout(() => nao(new Error('demorou')), 6000); })])).catch(() => []);
   const { eventos } = await buscar(c.relays, [{ kinds: [KIND_DOC], authors: [c.chave], '#d': [D_VAGAS], limit: 1 }], { ms: 5000 });
-  return somarReservas(lerDocVagas(eventos, c.chave), await pagos);
+  const doc = lerDocVagas(eventos, c.chave);
+  base = base || { ...window.CONFIG.booking }; regras = doc.regras || regras;
+  return { ...aplicarRegras(base, regras), busy: somarReservas(doc, await pagos) };
 }
 export async function enviar(pedido) {
   const c = cfg();

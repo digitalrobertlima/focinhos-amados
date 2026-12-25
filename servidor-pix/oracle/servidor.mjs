@@ -8,7 +8,7 @@ const SITE = path.resolve(process.env.SITE || '/site'); const API = '/api/pix/lo
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
 
 let dona = null; const PADRAO = () => Number(process.env.ENTRADA_CENTAVOS || 3500);
-if (process.env.REGISTROS) { dona = await criar({ pasta: process.env.REGISTROS, site: SITE }); extras.anotar = dona.anotar; extras.ajustes = dona.ajustes; }
+if (process.env.REGISTROS) { dona = await criar({ pasta: process.env.REGISTROS, site: SITE }); extras.anotar = dona.anotar; extras.ajustes = dona.ajustes; extras.regras = dona.regras; }
 
 async function responder(q, r) {
   const u = new URL(q.url, 'http://x');

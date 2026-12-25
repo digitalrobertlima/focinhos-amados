@@ -93,8 +93,14 @@ Cada Pix pago, devolvido ou a conferir fica em três lugares: no Mercado Pago, n
 | Fechar e reabrir horário ou dia | "Fechar um horário ou o dia" |
 | Dizer se a entrada foi paga ou não (vale mais que o automático) | "Sinal" |
 | Ver todos os Pix, pausar a entrada e mudar o valor (R$ 1 a R$ 200) | "Pagamentos e entrada" |
+| Mudar limite de cães e de tosas, dias, horários, datas fechadas e a volta da tosa | "Limites e horários" |
+| Trazer para a agenda um Pix pago que não está nela | "Pagamentos e entrada" |
 
-Ainda não faz por ali: devolver dinheiro (só no aplicativo do Mercado Pago; depende do ok do Robert), mudar o limite de cães e os horários de atendimento (ficam no `config.json`).
+**Limites e horários.** O que ela muda vale mais que o `config.json`, que vira o padrão. A mudança vai assinada junto das vagas publicadas: o site lê dali, outro celular com as mesmas palavras recebe, e entra na cópia do Google. O serviço do Pix também recebe, para recusar quem tentar pagar um horário cheio. O que já está marcado não muda.
+
+**Agenda nova (palavras novas).** Os Pix já pagos continuam no registro e aparecem em "Pagamentos e entrada" com o botão "Pôr na agenda". Os outros agendamentos ficam na agenda antiga, que só abre com as palavras antigas. Para o site mandar os pedidos à agenda nova: na versão de teste, trocar `TESTE.chave` em `tools/versao-teste.js`; na oficial, `node tools/agenda-loja.js ligar CODIGO`. O valor da entrada e os limites mudados na agenda antiga voltam ao padrão.
+
+Ainda não faz por ali: devolver dinheiro (só no aplicativo do Mercado Pago; depende do ok do Robert).
 
 O servidor nunca recebe as palavras: a agenda assina o pedido e ele confere com o código público. O valor salvo pela dona vale mais que o `ENTRADA_CENTAVOS`.
 
@@ -116,4 +122,5 @@ O servidor nunca recebe as palavras: a agenda assina o pedido e ele confere com 
   - A busca do Mercado Pago (`/v1/payments/search`) funcionou na conta real: o `subir.sh` achou os 2 Pix de teste.
   - Limite confirmado pelo Robert: 3 cães por horário, 2 se houver tosa.
 - **25/12/2026, pedidos do Robert:** nenhum dado de Pix pode se perder, e a mãe tem controle total pelas 12 palavras.
+- **25/12/2026, pedido do Robert:** a mãe muda o limite de cães e os horários pela agenda. Feito e testado só no computador. As 12 palavras de teste ficaram anotadas na loja: vamos criar outras em casa.
 - A versão 0.5 só é montada depois que tudo acima estiver testado.

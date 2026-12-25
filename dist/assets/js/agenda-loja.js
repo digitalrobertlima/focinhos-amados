@@ -16,7 +16,7 @@ const ICONES = { banho: '🛁', tosa: '🛁✂️', unha: '🐾', fechado: '🔒
 const DIA_MS = 864e5;
 let sk = null; let pub = ''; let chaveLocal = null; let palavras = ''; let dia = '';
 let A = null; // { itens: {id: item}, sujos: [dias], ultima: ms, vagas: '', vagasEm: s, completa: ms, relogio: s, copia: ms, copiaDepois: ms }
-const vazia = () => ({ itens: {}, sujos: [], ultima: 0, vagas: '', vagasEm: 0, completa: 0, relogio: 0, copia: 0, copiaDepois: 0 });
+const vazia = () => ({ itens: {}, sujos: [], ultima: 0, vagas: '', vagasEm: 0, completa: 0, relogio: 0, copia: 0, copiaDepois: 0, regras: null, regrasLa: 0 });
 
 /* ---------- Guardar neste celular, sempre criptografado ---------- */
 const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -48,7 +48,7 @@ function salvar() { // em fila: a gravação mais nova é sempre a última
 }
 
 /* ---------- Agenda ---------- */
-const cfg = () => window.CONFIG.agendaLoja || {}; const ag = () => window.CONFIG.booking || {};
+const cfg = () => window.CONFIG.agendaLoja || {}; const ag = () => N.aplicarRegras(window.CONFIG.booking || {}, A && A.regras); // o que a dona mudou vale mais que o config.json
 const hoje = () => FA.ymd(new Date());
 const lista = () => Object.values(A.itens).sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora) || a.criado - b.criado);
 const ativos = () => lista().filter((i) => i.estado !== 'cancelado');
@@ -125,6 +125,7 @@ async function juntar(eventos) {
       if (!meu || i.mudou > meu.mudou) A.itens[i.id] = i;
     }
   }
+  const rg = N.lerDocVagas(eventos, pub).regras; if (rg && rg.em > (A.regras ? A.regras.em : 0)) A.regras = rg; // mudou em outro celular, ou celular novo
   let novos = 0;
   const abertos = eventos.filter((x) => x.kind === 1059).map((e) => N.abrirEnvelope(e, sk)).filter(Boolean);
   const envelopes = abertos.filter((p) => !p.entradaDe).sort((a, b) => a.itens[0].criado - b.itens[0].criado);
@@ -150,15 +151,26 @@ async function falarComServidor(acao, dados = {}) {
   catch { throw new Error('Não consegui abrir os pagamentos agora. Confira a internet e tente de novo.'); }
   if (!r.ok) throw new Error(j.erro || 'Não consegui agora.'); return j;
 }
-function pintarPagamentos({ ajustes, pagamentos }) {
+let pagos = [];
+function pintarPagamentos({ ajustes, pagamentos, regrasEm }) {
+  pagos = pagamentos; if (A.regras && regrasEm !== A.regras.em) { A.regrasLa = 0; sincronizarLogo(); }
   $('pg-ajustes').hidden = false; $('pg-ligada').checked = ajustes.ligada; $('pg-valor').value = (ajustes.centavos / 100).toFixed(2).replace('.', ',');
   const mes = hoje().slice(0, 7); const doMes = pagamentos.filter((p) => p.estado === 'pago' && FA.ymd(new Date(p.pagoEm || p.visto)).startsWith(mes));
   $('pg-situacao').textContent = `Entradas recebidas neste mês: ${doMes.length} · ${reais(doMes.reduce((n, p) => n + p.centavos, 0))}${ajustes.ligada ? '' : ' · Entrada pausada no site'}`;
   $('pg-lista').innerHTML = pagamentos.map((p) => {
     const i = lista().find((x) => x.codigo === p.codigo && x.estado !== 'cancelado') || lista().find((x) => x.codigo === p.codigo); const dt = new Date(p.pagoEm || p.visto);
     const onde = i ? `${quando(i.dia, i.hora)}${i.estado === 'cancelado' ? ' (cancelado)' : ''}` : N.DIA.test(p.dia) ? `${quando(p.dia, p.hora)} · não achei na agenda` : '';
-    return `<div class="ag-pix"><b>${esc(p.pet || 'Pet')}${p.nome ? ` · ${esc(p.nome)}` : ''}</b><b>${reais(p.centavos)}</b><small>${{ pago: 'Pago', devolvido: 'Devolvido', conferir: 'Conferir no Mercado Pago' }[p.estado]} · ${dt.toLocaleDateString('pt-BR')} ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${esc(p.codigo)}${p.caiu && p.estado === 'pago' ? ` · caiu ${reais(p.caiu)}` : ''}</small>${onde ? `<small>Horário: ${esc(onde)}</small>` : ''}</div>`;
+    return `<div class="ag-pix"><b>${esc(p.pet || 'Pet')}${p.nome ? ` · ${esc(p.nome)}` : ''}</b><b>${reais(p.centavos)}</b><small>${{ pago: 'Pago', devolvido: 'Devolvido', conferir: 'Conferir no Mercado Pago' }[p.estado]} · ${dt.toLocaleDateString('pt-BR')} ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${esc(p.codigo)}${p.caiu && p.estado === 'pago' ? ` · caiu ${reais(p.caiu)}` : ''}</small>${onde ? `<small>Horário: ${esc(onde)}</small>` : ''}${!i && podeTrazer(p) ? `<button type="button" class="btn btn-claro" data-trazer="${esc(p.codigo)}">Pôr na agenda</button>` : ''}</div>`;
   }).join('') || '<p class="vazio">Nenhuma entrada paga ainda.</p>';
+}
+/* Pix pago que não está na agenda (agenda nova, ou o pedido se perdeu no caminho): entra com o horário que a pessoa pagou. */
+const podeTrazer = (p) => p.estado === 'pago' && N.DIA.test(p.dia) && p.dia >= hoje() && N.HORA.test(p.hora);
+function trazerPago(codigo) {
+  const p = pagos.find((x) => x.codigo === codigo); if (!p || !podeTrazer(p) || lista().some((i) => i.codigo === codigo)) return;
+  const id = N.novoId(); const t = Date.now(); const vagas = String(p.vagas || p.hora).split(',').filter((v) => N.HORA.test(v.slice(0, 5)));
+  vagas.forEach((v, k) => trocar({ id: `${id}-${k}`, dia: p.dia, fim: '', taxi: false, tutor: p.nome, tel: '', estado: 'pedido', bp: 0, entrada: 0, criado: t, mudou: t - 1 }, {
+    hora: v.slice(0, 5), tipo: v.endsWith('t') ? 'tosa' : 'banho', pet: vagas.length > 1 ? `${p.pet} (${k + 1} de ${vagas.length})` : p.pet, texto: 'Veio do registro dos Pix. A ficha completa não está aqui.', segura: 1, segPago: 1, pix: k ? 0 : p.centavos, codigo: k ? '' : p.codigo }));
+  salvar(); desenhar(); sincronizarLogo(); abrirPagamentos();
 }
 async function abrirPagamentos() {
   $('pg-situacao').textContent = 'Abrindo…'; try { pintarPagamentos(await falarComServidor('pagamentos')); } catch (e) { $('pg-situacao').textContent = e.message; }
@@ -168,6 +180,32 @@ async function salvarAjustes(ev) {
   if (!(centavos >= 100 && centavos <= 20000)) { $('pg-situacao').textContent = 'O valor precisa ficar entre R$ 1 e R$ 200.'; return; }
   const b = ev.target.querySelector('button'); b.disabled = true;
   try { pintarPagamentos(await falarComServidor('ajustar', { ligada, centavos })); $('pg-situacao').textContent = `Salvo ✓ ${ligada ? `Entrada de ${reais(centavos)} no site.` : 'Entrada pausada no site.'}`; } catch (e) { $('pg-situacao').textContent = e.message; } finally { b.disabled = false; }
+}
+/* ---------- Limites e horários ---------- */
+const HORAS = [...Array(27)].map((_, k) => `${String(7 + Math.floor(k / 2)).padStart(2, '0')}:${k % 2 ? '30' : '00'}`); // 07:00 a 20:00
+const botao = (valor, texto, sim) => `<button type="button" data-v="${esc(valor)}" aria-pressed="${sim}">${esc(texto)}</button>`;
+const ligados = (id, sim = 'true') => [...document.querySelectorAll(`#${id} [aria-pressed="${sim}"]`)].map((b) => b.dataset.v);
+function pintarHoras() { const s = $('f-hora'); const v = s.value; s.innerHTML = `<option value="">Dia todo</option>${(ag().arrivalTimes || []).map((h) => `<option>${esc(h)}</option>`).join('')}`; s.value = v; if (s.selectedIndex < 0) s.value = ''; }
+function pintarRegras(texto = '') {
+  const r = ag(); const base = window.CONFIG.booking || {}; $('rg-caes').value = r.petsAtSameTime; $('rg-comtosa').value = r.petsComTosa; $('rg-tosas').value = r.tosasAtSameTime; $('rg-tosa').value = r.tosaVolta && r.tosaVolta > hoje() ? r.tosaVolta : '';
+  $('rg-dias').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => botao(d, FA.DIAS_CURTOS[d], !r.closedWeekdays.includes(d))).join('');
+  $('rg-horas').innerHTML = [...new Set([...HORAS, ...r.arrivalTimes])].sort().map((h) => botao(h, h, r.arrivalTimes.includes(h))).join('');
+  const datas = (base.closedDates || []).filter((d) => d >= hoje()); $('rg-datas').hidden = !datas.length; $('rg-fechadas').innerHTML = datas.map((d) => { const aberta = !r.closedDates.includes(d); return botao(d, `${d.slice(8)}/${d.slice(5, 7)}`, aberta); }).join('');
+  $('rg-situacao').textContent = texto;
+}
+async function guardarRegras(v, texto) {
+  A.regras = { em: Math.max(Date.now(), (A.regras ? A.regras.em : 0) + 1), v }; await salvar(); pintarHoras(); pintarRegras(texto); sincronizarLogo();
+}
+function salvarRegras(ev) {
+  ev.preventDefault(); const base = window.CONFIG.booking || {}; const diz = (t) => { $('rg-situacao').textContent = t; };
+  const n = { petsAtSameTime: Number($('rg-caes').value), petsComTosa: Number($('rg-comtosa').value), tosasAtSameTime: Number($('rg-tosas').value), arrivalTimes: ligados('rg-horas').sort(), closedWeekdays: ligados('rg-dias', 'false').map(Number).sort(), tosaVolta: $('rg-tosa').value, reabertos: ligados('rg-fechadas') };
+  if (!n.arrivalTimes.length) return diz('Deixe pelo menos um horário ligado.'); if (n.closedWeekdays.length > 6) return diz('Deixe pelo menos um dia ligado.');
+  if (n.petsComTosa > n.petsAtSameTime) return diz('Com tosa não pode caber mais cães do que só com banho.'); if (n.tosasAtSameTime > n.petsComTosa) return diz('O número de tosas não pode passar do número de cães com tosa.');
+  const v = {}; for (const [k, x] of Object.entries(n)) { // só o que mudou: o resto continua seguindo o site
+    const era = k === 'reabertos' ? [] : k === 'tosaVolta' ? (base.tosaVolta > hoje() ? base.tosaVolta : '') : Array.isArray(base[k]) ? [...base[k]].sort() : base[k]; if (JSON.stringify(x) !== JSON.stringify(era)) v[k] = x;
+  }
+  const fora = ativos().filter((i) => i.dia >= hoje() && i.tipo !== 'fechado' && (!n.arrivalTimes.includes(N.faixa(i.hora)) || n.closedWeekdays.includes(FA.lerYmd(i.dia).getDay()))).length;
+  return guardarRegras(v, `Salvo ✓ O site muda em instantes.${fora ? ` ${fora === 1 ? 'Há 1 horário marcado' : `Há ${fora} horários marcados`} fora disso: continua valendo até você mudar.` : ''}`);
 }
 /* ---------- Cópia de segurança: um arquivo trancado, que a dona guarda no Google Drive (ou onde quiser) ---------- */
 const TIPO_COPIA = 'agenda-focinhos';
@@ -185,7 +223,7 @@ function pintarAvisos() {
   $('versao-nova').hidden = e.nova !== 'pronta'; $('versao-nova-t').textContent = `Versão nova do aplicativo: ${e.versaoNova}. ${e.erroVersao || 'Sua agenda e suas palavras continuam aqui.'}`;
 }
 async function guardarCopia() {
-  const texto = JSON.stringify({ tipo: TIPO_COPIA, v: 1, ...(await trancar(chaveLocal, JSON.stringify({ itens: lista() }))) });
+  const texto = JSON.stringify({ tipo: TIPO_COPIA, v: 1, ...(await trancar(chaveLocal, JSON.stringify({ itens: lista(), regras: A.regras }))) });
   const nome = `agenda-focinhos-${hoje()}.txt`; const arquivo = new File([texto], nome, { type: 'text/plain' });
   if (APP) {
     const fim = await new Promise((ok) => { window.addEventListener('app:arquivo', (e) => ok(e.detail), { once: true }); APP.guardarArquivo(nome, texto); });
@@ -203,7 +241,8 @@ async function guardarCopia() {
 async function trazerCopia(arquivo) {
   let x = null; try { x = JSON.parse(await arquivo.text()); } catch { /* cai no aviso abaixo */ }
   if (!x || x.tipo !== TIPO_COPIA) throw new Error('Este arquivo não é uma cópia da agenda.');
-  let itens; try { itens = JSON.parse(await destrancar(chaveLocal, x)).itens; } catch { throw new Error('Esta cópia é de outra agenda ou está estragada. Ela só abre com as 12 palavras de quando foi feita.'); }
+  let itens; let regras; try { ({ itens, regras } = JSON.parse(await destrancar(chaveLocal, x))); } catch { throw new Error('Esta cópia é de outra agenda ou está estragada. Ela só abre com as 12 palavras de quando foi feita.'); }
+  regras = N.lerRegras(regras); if (regras && regras.em > (A.regras ? A.regras.em : 0)) A.regras = regras;
   let n = 0;
   for (const i of Array.isArray(itens) ? itens : []) { // vale a mudança mais nova, como entre dois celulares
     if (!valido(i)) continue; const meu = A.itens[i.id];
@@ -224,7 +263,7 @@ function sincronizar() {
     // Conserto automático: se os servidores perderam algum dia, ele é mandado de novo. Uma vez por semana, manda tudo.
     const semana = Date.now() - A.completa > 7 * DIA_MS; if (semana) A.completa = Date.now();
     lista().forEach((i) => { if (i.dia >= hoje() && (semana || !(la.get(i.id) >= i.mudou))) sujar(i.dia); });
-    A.ultima = inicio; await salvar(); desenhar();
+    A.ultima = inicio; await salvar(); pintarHoras(); desenhar();
     const minimo = Math.min(2, relays.length); const agora = () => { A.relogio = Math.max(A.relogio + 1, Math.floor(Date.now() / 1000)); return A.relogio; };
     let ok = true;
     for (const d of [...A.sujos]) {
@@ -233,10 +272,11 @@ function sincronizar() {
       if (n < minimo) { ok = false; break; }
       if (JSON.stringify(lista().filter((i) => i.dia === d)) === versao) A.sujos = A.sujos.filter((x) => x !== d);
     }
-    const busy = N.ocupacao(lista(), hoje(), ag().arrivalTimes || []); const feitos = await Promise.all(lista().filter((i) => i.dia >= hoje() && i.codigo && (i.mp === 'pago' || i.mao)).slice(0, 500).map((i) => N.resumo(i.codigo))); const texto = JSON.stringify([busy, feitos]);
+    const busy = N.ocupacao(lista(), hoje(), ag().arrivalTimes || []); const feitos = await Promise.all(lista().filter((i) => i.dia >= hoje() && i.codigo && (i.mp === 'pago' || i.mao)).slice(0, 500).map((i) => N.resumo(i.codigo))); const texto = JSON.stringify([busy, feitos, A.regras]);
     if (ok && (texto !== A.vagas || Date.now() / 1000 - A.vagasEm > 86400)) {
-      const em = agora(); if (await publicar(relays, N.docVagas(sk, busy, em, feitos), { sk }) >= minimo) { A.vagas = texto; A.vagasEm = em; } else ok = false;
+      const em = agora(); if (await publicar(relays, N.docVagas(sk, busy, em, feitos, A.regras), { sk }) >= minimo) { A.vagas = texto; A.vagasEm = em; } else ok = false;
     }
+    if (comMP() && A.regras && A.regrasLa !== A.regras.em) { try { A.regrasLa = (await falarComServidor('regras', A.regras)).regrasEm; } catch { /* tenta na próxima */ } }
     await salvar(); situacao(ok, responderam); if (novos) FA.vibrar([80, 60, 80]);
   })().catch((e) => { console.error(e); situacao(false); }).finally(() => { rodando = null; if (denovo) { denovo = false; sincronizarLogo(); } });
   return rodando;
@@ -384,13 +424,12 @@ async function guardarAplicativo() {
   const usados = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && !/sw\.js/.test(u));
   await Promise.all([fetch(location.pathname, { headers: { Accept: 'text/html' } }), ...new Set(usados)].map((u) => (typeof u === 'string' ? fetch(u) : u)));
 }
-async function abrir() { await entrar(palavras); desenhar(); $('meu-codigo').textContent = pub; sincronizar(); if (APP) { APP.vigiar(pub, JSON.stringify(cfg().relays)); pintarAvisos(); setInterval(pintarAvisos, 3000); } if (!APP) guardarAplicativo().catch(() => { /* fica para a próxima */ }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
+async function abrir() { await entrar(palavras); pintarHoras(); desenhar(); $('ligar-site').hidden = pub === cfg().chave; $('meu-codigo').textContent = pub; sincronizar(); if (APP) { APP.vigiar(pub, JSON.stringify(cfg().relays)); pintarAvisos(); setInterval(pintarAvisos, 3000); } if (!APP) guardarAplicativo().catch(() => { /* fica para a próxima */ }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
 async function ocupar(form, fn) { const b = form.querySelector('button'); b.disabled = true; avisar(''); try { await fn(); } catch (e) { avisar(e.message); } finally { b.disabled = false; } }
 
 function iniciar() {
   if (!(cfg().relays || []).length || !window.crypto || !crypto.subtle) { avisar('Este navegador não consegue abrir a agenda.'); return; }
-  const v = (id) => $(id).value; const horas = (ag().arrivalTimes || []).map((h) => `<option>${esc(h)}</option>`).join('');
-  $('f-hora').innerHTML = `<option value="">Dia todo</option>${horas}`;
+  const v = (id) => $(id).value;
   $('quando').textContent = 'Uso interno';
   $('criar').addEventListener('click', () => { palavras = generateSeedWords(); mostrarPalavras(); passo('e-palavras'); });
   $('ja-tenho').addEventListener('click', () => passo('e-digitar'));
@@ -431,7 +470,7 @@ function iniciar() {
   ['avisar-zap', 'avisar-nao'].forEach((id) => $(id).addEventListener('click', () => { $('avisar').hidden = true; }));
   $('marcar').addEventListener('submit', (e) => marcar(e, { dia: v('m-dia'), hora: v('m-hora'), fim: v('m-fim'), tipo: v('m-tipo'), taxi: !!v('m-taxi'), pet: v('m-pet').trim(), tutor: v('m-tutor').trim(), tel: v('m-tel').trim() }));
   $('fechar').addEventListener('submit', (e) => marcar(e, { dia: v('f-dia'), hora: v('f-hora'), tipo: 'fechado' }));
-  $('copiar-codigo').addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(pub); e.target.textContent = 'Copiado ✓'; } catch { /* o código está na tela */ } });
+  ['copiar-codigo', 'ligar-copiar'].forEach((id) => $(id).addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(pub); e.target.textContent = 'Copiado ✓'; } catch { avisar(`Copie com o dedo: ${pub}`); } }));
   $('ver-palavras').addEventListener('submit', (e) => { e.preventDefault(); ocupar(e.target, async () => {
     const x = ler(COFRE); const pin = v('pin-ver'); $('pin-ver').value = '';
     try { await destrancar(await chaveDoPin(pin, deB64(x.sal)), x); } catch { throw new Error('PIN incorreto.'); }
@@ -443,6 +482,10 @@ function iniciar() {
     $('avisos-testar').addEventListener('click', () => APP.testarAviso()); $('avisos-liberar').addEventListener('click', () => APP.liberar());
     window.addEventListener('app:pedido', () => { if (sk) sincronizar(); }); window.addEventListener('app:erro', (e) => avisar(e.detail)); window.addEventListener('app:voltou', () => { if (sk) { pintarAvisos(); sincronizar(); } });
   }
+  $('regras').addEventListener('toggle', (e) => { if (e.target.open && sk) pintarRegras(); }); $('rg').addEventListener('submit', salvarRegras);
+  $('rg').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); });
+  $('rg-padrao').addEventListener('click', () => { if (confirm('Voltar os limites e horários ao padrão do site?')) guardarRegras({}, 'Voltou ao padrão ✓'); });
+  $('pg-lista').addEventListener('click', (e) => { const b = e.target.closest('[data-trazer]'); if (b) trazerPago(b.dataset.trazer); });
   $('pagamentos').hidden = !comMP(); $('pagamentos').addEventListener('toggle', (e) => { if (e.target.open && sk) abrirPagamentos(); }); $('pg-ajustes').addEventListener('submit', salvarAjustes);
   $('copia-depois').addEventListener('click', () => { A.copiaDepois = Date.now() + DIA_MS; salvar(); pintarCopia(); });
   $('copia-arquivo').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await trazerCopia(f); } catch (x) { avisar(x.message); } window.scrollTo(0, 0); });

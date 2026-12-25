@@ -14,7 +14,7 @@ const resposta = (statusCode, corpo) => ({ statusCode, headers: { 'Content-Type'
 class Recusa extends Error { constructor(http, msg) { super(msg); this.http = http; } }
 
 /* No servidor próprio, a dona tem registro e ajustes (servidor-pix/oracle/dona.mjs). Sem eles, tudo funciona igual. */
-export const extras = { anotar: null, ajustes: null };
+export const extras = { anotar: null, ajustes: null, regras: null };
 function anotar(p, a) { if (extras.anotar) try { extras.anotar(p, a); } catch (e) { console.error('Não anotei o pagamento', p.id, e.code || e.name); } }
 
 function ajustes() {
@@ -83,12 +83,13 @@ export async function repassar() {
   for (const s of ['approved', 'refunded', 'charged_back']) for (const p of await buscarTodos(c, s)) avaliar(p);
   return true;
 }
-/* As mesmas regras do config.json (booking): 3 cães por horário, 2 se houver tosa, 1 tosa. */
+/* As mesmas regras do config.json (booking): 3 cães por horário, 2 se houver tosa, 1 tosa. Valem outras se a dona mudou na agenda. */
 const faixa = (h) => `${h.slice(0, 3)}${h.slice(3) < '30' ? '00' : '30'}`;
 function cheio(l, x) {
+  const { petsAtSameTime = 3, petsComTosa = 2, tosasAtSameTime = 1 } = (extras.regras && extras.regras()) || {};
   return x.vagas.some(({ hora }) => {
     const aqui = (v) => v.filter((i) => faixa(i.hora) === faixa(hora)); const todas = [...aqui(l.filter((r) => r.dia === x.dia).flatMap((r) => r.vagas)), ...aqui(x.vagas)];
-    const tosas = todas.filter((i) => i.tosa).length; return tosas > 1 || todas.length > (tosas ? 2 : 3);
+    const tosas = todas.filter((i) => i.tosa).length; return tosas > tosasAtSameTime || todas.length > (tosas ? petsComTosa : petsAtSameTime);
   });
 }
 

@@ -32,14 +32,29 @@ export function ocupacao(itens, hoje, horarios) {
   }
   return uso;
 }
+/* Limites, dias e horários que a dona mudou na agenda. Só vem o que é diferente do config.json; o resto continua valendo de lá. */
+export function lerRegras(r) {
+  if (!r || typeof r !== 'object' || !(Number(r.em) > 0) || !r.v || typeof r.v !== 'object') return null;
+  const v = {}; const x = r.v; const lista = (a, ok, min, max) => Array.isArray(a) && a.length >= min && a.length <= max && a.every(ok) && new Set(a).size === a.length;
+  for (const [k, max] of [['petsAtSameTime', 20], ['petsComTosa', 20], ['tosasAtSameTime', 10]]) if (Number.isInteger(x[k]) && x[k] >= 1 && x[k] <= max) v[k] = x[k];
+  if (lista(x.arrivalTimes, (h) => typeof h === 'string' && HORA.test(h) && /[03]0$/.test(h), 1, 48)) v.arrivalTimes = [...x.arrivalTimes].sort();
+  if (lista(x.closedWeekdays, (d) => Number.isInteger(d) && d >= 0 && d <= 6, 0, 6)) v.closedWeekdays = [...x.closedWeekdays].sort();
+  if (x.tosaVolta === '' || (typeof x.tosaVolta === 'string' && DIA.test(x.tosaVolta))) v.tosaVolta = x.tosaVolta;
+  if (lista(x.reabertos, (d) => typeof d === 'string' && DIA.test(d), 1, 60)) v.reabertos = [...x.reabertos].sort();
+  return { em: Number(r.em), v };
+}
+export function aplicarRegras(base, regras) {
+  const { reabertos = [], ...v } = (regras && regras.v) || {};
+  return { ...base, ...v, closedDates: (base.closedDates || []).filter((d) => !reabertos.includes(d)) };
+}
 /* Pedaço embaralhado do código do Pix: serve para dizer "este eu já marquei" sem mostrar o código. */
 export const resumo = async (codigo) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codigo))).slice(0, 10);
 /* feitos: entradas pagas que a dona já tem na agenda. Para essas vale o que ela decidiu, mesmo que tenha mudado o horário. */
-export const docVagas = (sk, busy, em, feitos = []) => finalizeEvent({ kind: KIND_DOC, created_at: em, tags: [['d', D_VAGAS]], content: JSON.stringify({ v: 1, busy, feitos }) }, sk);
+export const docVagas = (sk, busy, em, feitos = [], regras = null) => finalizeEvent({ kind: KIND_DOC, created_at: em, tags: [['d', D_VAGAS]], content: JSON.stringify({ v: 1, busy, feitos, ...(regras ? { regras } : {}) }) }, sk);
 export function lerVagas(eventos, pub) { return lerDocVagas(eventos, pub).busy; }
 export function lerDocVagas(eventos, pub) {
   const e = eventos.filter((x) => x.kind === KIND_DOC && x.pubkey === pub && x.tags.some((t) => t[0] === 'd' && t[1] === D_VAGAS)).sort((a, b) => b.created_at - a.created_at)[0];
-  try { const { busy, feitos } = JSON.parse(e.content); return { busy: busy && typeof busy === 'object' ? busy : {}, feitos: Array.isArray(feitos) ? feitos : [] }; } catch { return { busy: {}, feitos: [] }; }
+  try { const { busy, feitos, regras } = JSON.parse(e.content); return { busy: busy && typeof busy === 'object' ? busy : {}, feitos: Array.isArray(feitos) ? feitos : [], regras: lerRegras(regras) }; } catch { return { busy: {}, feitos: [], regras: null }; }
 }
 /* Junta à agenda da loja os horários de quem pagou e ela ainda não viu: ninguém precisa abrir a agenda para o horário ficar guardado. */
 export function somarReservas({ busy, feitos }, reservas) {

@@ -61,6 +61,13 @@ await caso('Pix: igual ao exemplo oficial do Banco Central; chave conferida pelo
   assert.equal(N.chavePix('(31) 99999-9999', 'celular'), '+5531999999999'); assert.equal(N.chavePix('+55 31 99999-9999', 'telefone'), '+5531999999999'); assert.equal(N.chavePix('111.444.777-35', 'CPF'), '11144477735');
   assert.equal(N.chavePix('31999999999', ''), ''); assert.equal(N.chavePix('3199999', 'celular'), ''); assert.equal(N.chavePix('A@B.com', 'e-mail'), 'a@b.com');
 });
+await caso('regras da dona: só o que é válido passa; o resto segue o config.json', () => {
+  const r = N.lerRegras({ em: 5, v: { petsAtSameTime: 4, petsComTosa: 0, tosasAtSameTime: '2', arrivalTimes: ['09:00', '08:30'], closedWeekdays: [0, 1, 2, 3, 4, 5, 6], tosaVolta: '', reabertos: ['2027-01-02'], busy: { x: 1 } } });
+  assert.deepEqual(r, { em: 5, v: { petsAtSameTime: 4, arrivalTimes: ['08:30', '09:00'], tosaVolta: '', reabertos: ['2027-01-02'] } });
+  for (const x of [null, {}, { em: 0, v: {} }, { em: 1 }, 'x']) assert.equal(N.lerRegras(x), null); for (const h of [[], ['14:10'], ['<b>'], ['14:00', '14:00']]) assert.deepEqual(N.lerRegras({ em: 1, v: { arrivalTimes: h } }).v, {});
+  assert.deepEqual(N.aplicarRegras({ petsComTosa: 2, closedDates: ['2027-01-01', '2027-01-02'] }, r).closedDates, ['2027-01-01']); assert.equal(N.aplicarRegras({ petsComTosa: 2 }, r).petsComTosa, 2);
+  const sk = generateSecretKey(); const pub = getPublicKey(sk); assert.deepEqual(N.lerDocVagas([N.docVagas(sk, {}, 9, [], r)], pub).regras, r); assert.equal(N.lerDocVagas([N.docVagas(generateSecretKey(), {}, 9, [], r)], pub).regras, null); // só a dona manda
+});
 await caso('pedido: só a loja abre; dado inválido ou chave errada não entra', () => {
   const sk = generateSecretKey(); const pub = getPublicKey(sk);
   const e = N.envelopar(pedido({ pix: 3500, codigo: 'FA12345', tutor: 'Ana <b>', vagas: [{ hora: '14:00', pet: 'Thor' }, { hora: '14:00', pet: 'Mel', tosa: true }] }), pub);
@@ -256,7 +263,7 @@ await caso('quem pagou tem prioridade: horário guardado sem ninguém mexer; doi
   const s = await abrir(); await s.goto(`${BASE}/agendar.html?novo=1`); await s.waitForFunction((d, o) => ((window.CONFIG.booking.busy || {})[d] || {})[o], { timeout: 12000 }, DIA, h);
   assert.deepEqual(await s.evaluate((d, a, b) => [window.CONFIG.booking.busy[d][a].caes, window.CONFIG.booking.busy[d][b].caes], DIA, h, outro), [4, antes + 3]); MP.reservas = [];
   // encheu enquanto o cliente decidia: não gera Pix e oferece outro horário
-  const q = await abrir(); await ateRevisao(q, '16:30'); await q.espera('pedido'); MP.reservas = [{ dia: DIA, vagas: Array(3).fill({ hora: '16:30', tosa: false }), h: 'z' }]; const n = MP.n; await q.toca('Pagar entrada'); await q.ate('.wz-tela:last-child', /acabou de garantir este horário/); assert.equal(MP.n, n); await q.foto('e3-encheu');
+  const q = await abrir(); await ateRevisao(q, '16:30'); await q.espera('pedido'); MP.reservas = [{ dia: DIA, vagas: Array(3).fill({ hora: '16:30', tosa: false }), h: 'z' }]; const n = MP.n; await q.toca('Pagar entrada'); await q.ate('.wz-tela:last-child', /horário acabou de ficar indisponível/); assert.equal(MP.n, n); await q.foto('e3-encheu');
   await q.toca('Escolher outro horário'); await q.espera('hora'); assert.equal(await q.$('[data-hora="16:30"]:not([disabled])'), null); await q.click('[data-hora="17:00"]'); await q.espera('revisao'); await q.click('#wz-continuar'); await q.espera('pedido'); await q.toca('Pagar entrada'); await q.waitForSelector('.ped-qr svg'); MP.reservas = [];
   // pagou com a página fechada, e o horário (o dele) agora consta como cheio: ao voltar, confirma normalmente
   MP.reservas = [{ dia: DIA, vagas: Array(3).fill({ hora: '17:00', tosa: false }), h: 'dele' }]; MP.estado.tela = 'pago'; await q.reload(); await q.espera('final'); assert.match(await q.texto('.final'), /17:00[\s\S]*paga ✓[\s\S]*fica guardado para você/); MP.reservas = []; MP.estado.tela = '';
@@ -272,6 +279,30 @@ await caso('dona no controle: vê todos os pagamentos, pausa a entrada e muda o 
   await salvar('abc', /entre R\$ 1 e R\$ 200/); await salvar('42,50', /Salvo ✓ Entrada de R\$\s42,50/); let c = await abrir(); await ateRevisao(c, '16:00'); await c.espera('pedido'); await c.ate('.wz-tela:last-child', /Pagar entrada de R\$\s42,50/);
   await p.click('#pg-ligada'); await salvar('42,50', /pausada no site/); c = await abrir(); await ateRevisao(c, '16:00'); await c.espera('pedido'); await c.ate('.wz-tela:last-child', /Posso enviar seu pedido/); assert.equal(await c.$('#ped-pix'), null); await c.toca('Enviar pedido'); await c.espera('final'); assert.deepEqual(c.erros, []);
   MP.fora = true; await p.click('#pg-ajustes button'); await p.ate('#pg-situacao', /fora/); MP.fora = false; assert.deepEqual(p.erros, []); MP.api = ''; MP.dona = null;
+});
+await caso('dona muda limites, dias e horários: o site e o servidor obedecem; outro celular recebe; dá para voltar ao padrão', async () => {
+  MP.api = '/api/pix/loja'; MP.dona = await criar({ pasta: path.join(copia, 'registros2'), site: copia }); const p = dona; await p.reload(); await p.waitForSelector('#e-abrir:not([hidden])'); await p.type('#pin', '246810'); await p.click('#e-abrir button'); await p.ate('#quando', /em dia/);
+  await p.click('#regras summary'); await p.waitForSelector('#rg-horas button'); await p.foto('g1-regras'); assert.equal(await p.$$eval('#rg-horas [aria-pressed=true]', (l) => l.length), 10); assert.equal(await p.$$eval('#rg-dias [aria-pressed=true]', (l) => l.length), 6);
+  const poe = (id, v) => p.$eval(id, (e, x) => { e.value = x; }, v); const toca = (g, v) => p.click(`#${g} [data-v="${v}"]`); const salvar = async (re) => { await p.click('#rg .btn-principal'); await p.ate('#rg-situacao', re); };
+  await poe('#rg-comtosa', '4'); await salvar(/não pode caber mais/); await poe('#rg-comtosa', '2'); await poe('#rg-tosas', '3'); await salvar(/não pode passar/); await poe('#rg-tosas', '1');
+  const outro = new Date(`${DIA}T12:00:00Z`).getUTCDay() === 1 ? 2 : 1; await poe('#rg-caes', '5'); await toca('rg-horas', '09:00'); await toca('rg-horas', '15:30'); await toca('rg-dias', '0'); await toca('rg-dias', String(outro)); await salvar(/Salvo ✓/); await p.foto('g2-salvo');
+  await new Promise((ok) => { setTimeout(ok, 2500); }); await p.ate('#quando', /em dia/); assert.equal(MP.dona.regras().petsAtSameTime, 5); assert.ok((await p.$$eval('#f-hora option', (l) => l.map((o) => o.value))).includes('09:00'));
+  const c = await abrir(); await c.goto(`${BASE}/agendar.html?novo=1`); const pronto = (n) => c.waitForFunction((x) => window.__faAgendar && window.CONFIG.booking.petsAtSameTime === x && window.CONFIG.booking.busy, { timeout: 12000 }, n); await pronto(5);
+  const h = await c.evaluate((d) => { const A = window.__faAgendar; A.estado().pets = [{ nome: 'X', servico: 'Banho', extras: [] }]; const dias = {}; for (let k = 8; k < 15; k++) { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + k); dias[x.getDay()] = A.horariosDo(window.FA.ymd(x)).length; } return { hs: A.horariosDo(d), dias }; }, DIA);
+  assert.ok(h.hs.includes('09:00') && !h.hs.includes('15:30')); assert.ok(h.dias[0] > 0); assert.equal(h.dias[outro], 0); assert.deepEqual(c.erros, []);
+  const q = await abrir(); await q.goto(`${BASE}/agenda.html`); await q.waitForSelector('#e-inicio:not([hidden])'); await q.click('#ja-tenho'); await q.type('#digitadas', WORDS.join(' ')); await q.click('#e-digitar button'); await q.type('#pin1', '135791'); await q.type('#pin2', '135791'); await q.click('#e-pin button'); await q.ate('#quando', /em dia/);
+  await q.click('#regras summary'); await q.waitForSelector('#rg-horas button'); assert.equal(await q.$eval('#rg-caes', (e) => e.value), '5');
+  await p.click('#rg-padrao'); await p.ate('#rg-situacao', /Voltou ao padrão/); await new Promise((ok) => { setTimeout(ok, 2500); }); await p.ate('#quando', /em dia/); await c.goto(`${BASE}/agendar.html?novo=1`); await pronto(3); assert.equal(MP.dona.regras().petsAtSameTime, undefined); assert.deepEqual([...p.erros, ...q.erros], []);
+});
+await caso('agenda nova: avisa que ainda não recebe pedidos, e os Pix já pagos entram com um toque, uma vez só', async () => {
+  const W = generateSeedWords(); const velho = fs.readFileSync(cfgArq, 'utf8'); const p = await abrir(); await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])');
+  await p.click('#ja-tenho'); await p.type('#digitadas', W); await p.click('#e-digitar button'); await p.type('#pin1', '135791'); await p.type('#pin2', '135791'); await p.click('#e-pin button'); await p.ate('#quando', /em dia/); assert.match(await p.texto('#ligar-site'), /ainda não recebe os pedidos/); await p.foto('g3-ligar');
+  const cfg = JSON.parse(velho); cfg.agendaLoja.chave = getPublicKey(privateKeyFromSeedWords(W)); fs.writeFileSync(cfgArq, JSON.stringify(cfg)); MP.dona = await criar({ pasta: path.join(copia, 'registros2'), site: copia });
+  const pg = (id, codigo, dia, vagas) => MP.dona.anotar({ id, transaction_amount: 1, metadata: { tutor: 'Ana', pet: 'Thor', dia, hora: '14:30', ...(vagas ? { vagas } : {}) } }, { estado: 'pago', codigo, quando: Date.now() }); pg(1, 'FA222222', DIA, '14:30t,15:00'); pg(2, 'FA333333', DIA); pg(3, 'FA444444', '2020-01-01');
+  await p.reload(); await p.waitForSelector('#e-abrir:not([hidden])'); await p.type('#pin', '135791'); await p.click('#e-abrir button'); await p.ate('#quando', /em dia/); assert.equal(await p.$eval('#ligar-site', (e) => e.hidden), true);
+  await p.click('#pagamentos summary'); await p.ate('#pg-lista', /Pôr na agenda/); assert.equal((await p.$$('[data-trazer]')).length, 2); await p.foto('g4-trazer');
+  for (const x of ['FA222222', 'FA333333']) { await p.waitForSelector(`[data-trazer=${x}]`); await p.click(`[data-trazer=${x}]`); await p.waitForFunction((k) => !document.querySelector(`[data-trazer=${k}]`), {}, x); }
+  await new Promise((ok) => { setTimeout(ok, 2000); }); const f = await p.texto('#falta'); assert.match(f, /Bem Prático: 3/); assert.match(f, /Thor \(1 de 2\)[\s\S]*Banho e tosa/i); assert.match(f, /Horário guardado/); await p.foto('g5-trazido'); assert.deepEqual(p.erros, []); fs.writeFileSync(cfgArq, velho); MP.api = ''; MP.dona = null;
 });
 await caso('tudo fora do ar: o cliente cai no caminho do WhatsApp de hoje', async () => {
   R.forEach((r) => { r.modo = 'fora'; }); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('pedido'); await p.toca('Pagar entrada'); await p.ate('.wz-tela:last-child', /Não consegui enviar/);
