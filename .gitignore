@@ -1,2 +1,3 @@
 # Chaves do serviço do Pix
 servidor-pix/**/.env
+servidor-pix/**/.env.??????

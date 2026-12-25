@@ -149,7 +149,7 @@ await caso('cliente sem Pix: pedido chega na dona, aviso sai sem dado nenhum', a
 ferramenta('pix', 'celular', '31 99999-9999', 'MARIA SILVA', '35');
 await caso('cliente com Pix: aviso de entrada antes do botão, pedido vai antes do QR, recarregar não duplica', async () => {
   const p = await abrir(); await ateRevisao(p, '15:00'); await p.espera('pedido'); await p.foto('b1-escolha');
-  assert.match(await p.texto('.wz-tela:last-child'), /só a entrada, não é o preço do serviço[\s\S]*fechado no fim do serviço[\s\S]*Pagar entrada/);
+  assert.match(await p.texto('.wz-tela:last-child'), /só a entrada, não é o preço do serviço[\s\S]*descontada do valor final[\s\S]*Pagar entrada[\s\S]*fechado no fim do serviço/);
   await p.toca('Pagar entrada'); await p.waitForSelector('.ped-qr svg'); await p.foto('b2-pix'); assert.deepEqual(conta(1059), [2, 2, 2]);
   await p.reload(); await p.espera('pedido'); await p.waitForSelector('.ped-qr svg'); assert.deepEqual(conta(1059), [2, 2, 2]);
   await p.toca('Já paguei'); await p.espera('final'); await p.foto('b3-final'); assert.match(await zap(p), /Entrada pelo Pix\*\nR\$\s35,00 • código FA.+\n.*não é o valor total/); assert.deepEqual(p.erros, []);

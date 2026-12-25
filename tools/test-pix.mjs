@@ -133,7 +133,7 @@ const ateEntrada = async (s, servico, largura) => { const p = await abrir(s, '/a
 const zap = (p) => p.$eval('#btn-zap', (a) => decodeURIComponent(a.href));
 
 await caso('agendamento: paga a entrada sem digitar nada; os dados vêm da ficha e a tela confirma sozinha', async () => {
-  const p = await ateEntrada(S); await texto(p, 'Opcional'); await texto(p, 'R$\u00a035,00'); await foto(p, '1-escolha'); await semSobra(p); LOJA.length = 0;
+  const p = await ateEntrada(S); await texto(p, 'É opcional'); assert.ok(await p.$eval('#ped-sem', (e) => e.getBoundingClientRect().bottom < 760), 'as duas opções cabem na tela'); await texto(p, 'R$\u00a035,00'); await foto(p, '1-escolha'); await semSobra(p); LOJA.length = 0;
   await toca(p, 'Pagar entrada'); await texto(p, 'Esperando o pagamento'); const m = ultimo(); assert.equal(m.transaction_amount, 35); assert.deepEqual({ ...m.metadata, codigo: '' }, { codigo: '', tutor: 'Ana', telefone: '31988887777', pet: 'Thor', dia: DIA, hora: '15:00' });
   assert.equal(await p.$$eval('.wz-tela:last-child input', (l) => l.length), 0); assert.deepEqual((await pedidos(p)).map((x) => [x.pix, x.codigo]), [[3500, m.metadata.codigo]]); await foto(p, '2-pagar'); await semSobra(p);
   const n = MP.pagos.size; await p.reload(); await texto(p, 'Esperando o pagamento'); assert.equal(MP.pagos.size, n); // recarregar não gera outro

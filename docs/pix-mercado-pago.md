@@ -50,57 +50,30 @@ Não há banco de dados: a cobrança fica guardada no próprio Mercado Pago, e o
 
 ### Com Pix real, na Oracle (falta fazer, com o Robert)
 
-O servidor da Oracle roda o **site de teste e o serviço juntos**, num endereço próprio. O site oficial continua na DigitalOcean e não muda. O Bet do Bairro continua lá, no endereço dele.
+Uma máquina da Oracle roda o **site de teste e o serviço juntos**, num endereço próprio com HTTPS. O site oficial continua na DigitalOcean e não muda. A montagem foi ensaiada com Docker fora da Oracle; na máquina de verdade ainda não rodou.
 
-A máquina é uma VM.Standard.E2.1.Micro, com 1 GB de memória. O serviço não instala nada e tem teto de 128 MB. Nada disto foi executado na máquina ainda.
+Escolhida em 25/12/2026: a de 24 GB (ARM), **só para teste**. Ela já roda outros programas do Robert, que não são tocados: os dois contêineres só usam as portas 80 e 443 e têm teto de 128 MB cada.
 
-**1. Entrar por SSH e olhar o estado, sem mudar nada:**
-
-```bash
-free -h; df -h /; docker ps
-docker inspect portal-bet --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}'
-docker inspect portal-bet --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}'
-```
-
-O segundo comando mostra a rede do Caddy; o terceiro, onde fica o `Caddyfile`.
-
-**2. Baixar a branch de teste:**
+**1. Subir o site de teste** (pode repetir para atualizar; não apaga as chaves):
 
 ```bash
 git clone --depth 1 -b pix-mercado-pago https://github.com/digitalrobertlima/focinhos-amados ~/focinhos-teste
-cd ~/focinhos-teste/servidor-pix/oracle && cp .env.example .env && chmod 600 .env && nano .env
+bash ~/focinhos-teste/servidor-pix/oracle/subir.sh
 ```
 
-Preencher `REDE_CADDY` e `PUBLIC_URL`, com o IP da máquina. As chaves ficam para o passo 5.
+Para atualizar: `git -C ~/focinhos-teste pull` e o segundo comando de novo. No fim, o script mostra o endereço. Se ele não abrir por fora, liberar 80 e 443 (TCP) na rede da Oracle.
 
-**3. Subir:** `docker compose up -d --build`
+**2. Webhook.** No Mercado Pago, aplicação "Focinhos Amados", cadastrar `https://ENDEREÇO/api/pix/loja/aviso`, evento **Pagamentos**, e copiar a assinatura secreta.
 
-**4. Dar o endereço.** Guardar uma cópia do `Caddyfile` e acrescentar no fim:
+**3. Ligar o Pix:** `bash ~/focinhos-teste/servidor-pix/oracle/ligar-pix.sh`. Ele pede o Access Token e a assinatura sem mostrar na tela, e guarda só na máquina. O valor começa em R$ 1.
 
-```
-focinhos.SEU-IP.nip.io {
-    reverse_proxy focinhos-pix:8000
-}
-```
-
-Conferir e recarregar, sem derrubar o que já está no ar:
-
-```bash
-docker exec portal-bet caddy validate --config /etc/caddy/Caddyfile
-docker exec portal-bet caddy reload --config /etc/caddy/Caddyfile
-```
-
-Se o Caddy não enxergar a mudança (alguns editores trocam o arquivo), use `docker restart portal-bet`.
-
-**5. Ligar o Pix.** No `.env`, direto no servidor: `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` da aplicação "Focinhos Amados", e `PIX_LIGADO=sim`. No Mercado Pago, cadastrar o webhook `https://focinhos.SEU-IP.nip.io/api/pix/loja/aviso`, evento **Pagamentos**. Depois: `docker compose up -d`. As chaves nunca passam pelo chat nem pelo GitHub.
-
-**6. Testar com R$ 1:**
+**4. Testar com R$ 1:**
 - [ ] Tela aberta: confirma sozinho.
 - [ ] Tela fechada: ao voltar, está confirmado, e o aviso chegou.
 - [ ] Deixar vencer: nada é confirmado.
 - [ ] Devolver pelo aplicativo do Mercado Pago: o dinheiro volta.
 
-**Desligar tudo:** `docker compose down` nesta pasta e tirar o bloco do `Caddyfile`.
+**Desligar tudo:** `docker compose down`, na pasta `servidor-pix/oracle`.
 
 ### Antes da versão 0.5
 

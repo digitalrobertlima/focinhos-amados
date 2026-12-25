@@ -1,21 +1,31 @@
-# Fica ao lado do Bet do Bairro, sem mexer nele. O Caddy que já existe lá encaminha o endereço novo para cá.
+# Site de teste do Focinhos + serviço do Pix, com HTTPS. Não mexe em nada que já rode na máquina.
 name: focinhos-teste
 services:
   pix:
     build:
       context: ../..
       dockerfile: servidor-pix/oracle/Dockerfile
-    container_name: focinhos-pix
-    restart: always
+    restart: unless-stopped
     env_file: .env
+    environment:
+      PUBLIC_URL: https://${ENDERECO:?Rode o subir.sh}
     mem_limit: 128m
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    logging:
+    logging: &registro
       options: { max-size: "5m", max-file: "2" }
-    networks: [caddy]
-networks:
-  caddy:
-    external: true
-    name: ${REDE_CADDY:?Preencha REDE_CADDY no .env}
+  porta:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      ENDERECO: ${ENDERECO:?Rode o subir.sh}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+    mem_limit: 128m
+    logging: *registro
+    depends_on: [pix]
+volumes:
+  certificados:

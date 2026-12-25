@@ -625,21 +625,22 @@
   async function carregarVagas() {
     try { window.CONFIG.booking.busy = await (await modLoja()).vagas(); } catch (_) { /* sem isso, a dona resolve na confirmação */ }
   }
-  const avisoEntrada = (valor) => `<div class="entrada-aviso"><strong>${valor} é só a entrada, não é o preço do serviço.</strong>
-      <span>Ela é descontada do valor final, que é fechado no fim do serviço. O valor muda com o porte, o pelo e o que o pet precisar, como hidratação ou um corte específico. A gente avisa você antes de fazer qualquer extra.</span></div>`;
+  const avisoEntrada = (valor) => `<div class="entrada-aviso"><strong>${valor} é só a entrada, não é o preço do serviço.</strong><span>Ela é descontada do valor final.</span></div>`;
+  const EXPLICA_ENTRADA = '<p class="wz-dica pequeno" id="ped-explica">O valor final é fechado no fim do serviço. Ele muda com o porte, o pelo e o que o pet precisar, como hidratação ou um corte específico. A gente avisa você antes de fazer qualquer extra.</p>';
   function montarPedido() {
     const c = cfgLoja(); const centavos = Math.round(Number(c.entrada) * 100) || 0;
     const temChave = !!(c.pix && c.pix.chave); const comPix = centavos >= 100 && (temChave || comMP()) && S.pets.some((p) => !soUnha(p));
     return {
       fig: 'calendario',
-      pergunta: comPix ? 'Quer prioridade nesse horário?' : 'Posso enviar seu pedido?',
+      pergunta: comPix ? 'Quer pagar a entrada agora?' : 'Posso enviar seu pedido?',
       dica: `${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}`,
       corpo: `${comPix ? avisoEntrada(`<span class="ped-valor">${reais(centavos)}</span>`) : ''}
         <div class="opcoes" role="group" id="ped-opcoes">
-          ${comPix ? `<button type="button" class="opcao linha" id="ped-pix"><span><b class="ped-rotulo">Pagar entrada de <span class="ped-valor">${reais(centavos)}</span> no Pix</b><small>Opcional. Você tem prioridade nesse horário</small></span></button>` : ''}
-          <button type="button" class="opcao linha" id="ped-sem"><span>${comPix ? 'Pedir sem entrada' : 'Enviar pedido'}<small>A loja confirma o horário com você</small></span></button>
+          ${comPix ? `<button type="button" class="opcao linha destaque" id="ped-pix"><span><b class="ped-rotulo">Pagar entrada de <span class="ped-valor">${reais(centavos)}</span> no Pix</b><small>É opcional e dá prioridade no horário</small></span></button>` : ''}
+          <button type="button" class="opcao linha" id="ped-sem"><span>${comPix ? 'Pedir sem entrada' : 'Enviar pedido'}<small>${comPix ? 'Sem pagar nada agora. ' : ''}A loja confirma o horário com você</small></span></button>
         </div>
         <div id="ped-area" aria-live="polite"></div>
+        ${comPix ? EXPLICA_ENTRADA : ''}
         <p class="wz-dica pequeno">${esc(c.politica || '')} Suas respostas vão criptografadas: só a loja consegue ler.${comPix && comMP() ? ' Se você pagar a entrada, seu nome, telefone, pet e horário também vão para o Mercado Pago, que recebe o Pix.' : ''}</p>`,
       ligar(tela) {
         const area = tela.querySelector('#ped-area'); const opcoes = tela.querySelector('#ped-opcoes');
@@ -671,7 +672,7 @@
           if (!aqui()) return;
           const p = S.pedido.mp;
           area.innerHTML = `${M.htmlPix(p)}<p style="text-align:center"><button type="button" class="btn-texto" id="ped-desistir">Continuar sem pagar</button></p>`;
-          tela.querySelector('.entrada-aviso').hidden = true; tela.querySelector('.wz-pergunta').textContent = 'Agora é só pagar'; tela.scrollTo(0, 0);
+          tela.querySelector('.entrada-aviso').hidden = true; tela.querySelector('#ped-explica').hidden = true; tela.querySelector('.wz-pergunta').textContent = 'Agora é só pagar'; tela.scrollTo(0, 0);
           const pago = () => { S.pedido.pago = true; FA.vibrar([40, 60, 40]); FA.confete(); finalizar(); };
           const parar = M.vigiar(area, p, (estado) => {
             if (estado === 'pago') { pago(); return; }

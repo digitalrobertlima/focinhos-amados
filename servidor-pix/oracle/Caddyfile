@@ -1,0 +1,3 @@
+{$ENDERECO} {
+	reverse_proxy pix:8000
+}

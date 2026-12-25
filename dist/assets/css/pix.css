@@ -23,3 +23,6 @@
 .opcao.linha .ped-valor{ display: inline; }
 #pedido-ok .btn-texto{ justify-self: center; }
 .entrada-aviso[hidden]{ display: none; }
+.opcao.linha.destaque{ background: linear-gradient(180deg, #08b043, var(--verde)); border-color: var(--verde); color: #fff; font-size: 1.15rem; }
+.opcao.linha.destaque small{ color: #fff; }
+#ped-opcoes:not([hidden]){ margin-top: 14px; }
