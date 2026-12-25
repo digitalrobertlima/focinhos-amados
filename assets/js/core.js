@@ -92,6 +92,7 @@
     lista: () => ler(CHAVE_AGENDA, []),
     adicionar(item) { const l = agenda.lista(); l.push(item); return gravar(CHAVE_AGENDA, l.slice(-60)); },
     marcarEnviado(id) { gravar(CHAVE_AGENDA, agenda.lista().map((a) => (a.id === id ? Object.assign(a, { enviado: true }) : a))); },
+    marcarEntrada(id, entrada) { gravar(CHAVE_AGENDA, agenda.lista().map((a) => (a.id === id ? Object.assign(a, { entrada }) : a))); },
     proximo() {
       const hoje = ymd(new Date());
       return agenda.lista().filter((a) => a.dia >= hoje && a.enviado !== false).sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora))[0] || null;

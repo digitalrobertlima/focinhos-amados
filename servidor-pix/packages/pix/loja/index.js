@@ -14,7 +14,7 @@ const resposta = (statusCode, corpo) => ({ statusCode, headers: { 'Content-Type'
 class Recusa extends Error { constructor(http, msg) { super(msg); this.http = http; } }
 
 function ajustes() {
-  const centavos = Number(env('ENTRADA_CENTAVOS') || 3000);
+  const centavos = Number(env('ENTRADA_CENTAVOS') || 3500);
   const c = { chave: env('MP_ACCESS_TOKEN'), segredo: env('MP_WEBHOOK_SECRET'), site: env('PUBLIC_URL').replace(/\/+$/, ''), aviso: env('AVISO_URL'), centavos };
   c.ligado = env('PIX_LIGADO') === 'sim' && !!c.chave && !!c.segredo && /^https:\/\//.test(c.site) && Number.isInteger(centavos) && centavos >= 100 && centavos <= 20000;
   return c;

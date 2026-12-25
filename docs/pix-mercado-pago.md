@@ -4,28 +4,33 @@
 
 ## O que é
 
-`focinhosamados.com.br/pix` é a página para quem **já combinou o horário** (pelo WhatsApp, por exemplo). O cliente preenche nome, telefone, pet, dia e hora, vê o QR Code e o copia e cola, paga, e a tela muda sozinha para "Pagamento confirmado!".
+A entrada é paga **no fim do agendamento**, com os dados que o cliente já preencheu. Ele não digita nada de novo.
 
-A loja pode mandar o link com o dia e a hora preenchidos: `focinhosamados.com.br/pix/?dia=2027-01-05&hora=14:00`.
+1. Na última tela, escolhe **Pagar entrada no Pix** ou **Pedir sem entrada**. A entrada é **opcional**; quem paga tem prioridade no horário.
+2. Se escolher pagar, aparecem o QR Code e o copia e cola, e a tela muda sozinha quando o Pix cai.
+3. Desistiu, o Pix venceu ou o Mercado Pago caiu? O pedido segue sem entrada.
 
-A página não reserva horário nem confere vaga: ela só cobra a entrada.
+`focinhosamados.com.br/pix` serve para **pagar depois**: usa o horário guardado no celular do cliente e só mostra um resumo e o botão. Sem horário guardado, leva para o agendamento. Quem combinou só pelo WhatsApp ainda não tem link próprio.
 
 ## Peças
 
 | Peça | Onde fica |
 |---|---|
-| Página | `pix/index.html`, `assets/js/pix.mjs`, `assets/css/pix.css` |
-| Serviço (guarda a chave e fala com o Mercado Pago) | `servidor-pix/`, para a DigitalOcean Functions |
+| Entrada no agendamento | `assets/js/agendar.js` (tela `pedido`) |
+| Cobrança, usada nos dois lugares | `assets/js/pix-cobranca.mjs` |
+| Pagar depois | `pix/index.html`, `assets/js/pix.mjs`, `assets/css/pix.css` |
+| Serviço (guarda a chave e fala com o Mercado Pago) | `servidor-pix/packages/pix/loja/` |
+| O mesmo serviço, para a Oracle | `servidor-pix/oracle/` |
 | Pix de mentira, da versão de teste | `assets/js/pix-simulado.mjs` |
-| Interruptor da página | `config.json` → `pixSite.api` (vazio = desligada) |
+| Interruptor do site | `config.json` → `pixSite.api` (vazio = desligada) |
 | Interruptor do serviço | variável `PIX_LIGADO` (só `sim` liga) |
-| Valor da entrada | variável `ENTRADA_CENTAVOS` do serviço (3000 = R$ 30, provisório) |
+| Valor da entrada | variável `ENTRADA_CENTAVOS` do serviço (3500 = R$ 35). O `agendaLoja.entrada` do `config.json` deve ter o mesmo valor |
 
 ## Regras de segurança
 
 1. O valor sai do serviço. O que o site mandar é ignorado.
 2. Só a consulta ao Mercado Pago diz se foi pago. O aviso (webhook) precisa de assinatura válida e, mesmo assim, só faz o serviço consultar.
-3. Valor e referência têm de bater. A conta também recebe o Bet do Bairro: pagamento sem a etiqueta `focinhos-` é ignorado.
+3. Valor e referência têm de bater. A conta pode receber pagamentos de outros projetos: o que vier sem a etiqueta `focinhos-` é ignorado.
 4. Sem o segredo do webhook, o serviço não liga.
 5. Nome, telefone, pet e horário vão ao Mercado Pago junto da cobrança; a página avisa. O aviso no celular da loja leva só valor e código.
 6. Cada Pix vale 35 minutos.
@@ -35,7 +40,6 @@ Não há banco de dados: a cobrança fica guardada no próprio Mercado Pago, e o
 ## O que ainda não faz
 
 - **Não marca "Sinal: Pagou" na agenda da dona.** O aviso traz o código, e ela marca à mão. É a próxima etapa.
-- Não está ligado ao fim do agendamento (`agendar.html`), que hoje usa o Pix direto na chave da loja (`agendaLoja`, R$ 35). Os dois valores precisam ficar iguais antes da 0.5.
 - Devolução é feita pela loja no aplicativo do Mercado Pago.
 - Não limita quantos Pix uma pessoa pode gerar. Pix não pago só vence.
 
@@ -44,24 +48,69 @@ Não há banco de dados: a cobrança fica guardada no próprio Mercado Pago, e o
 - `npm run test:pix`: serviço e página, sem dinheiro.
 - Versão de teste (`tools/versao-teste.js`): a página usa Pix de mentira, com botões para simular pagamento, vencimento e valor diferente.
 
-### Com Pix real (falta fazer, com o Robert)
+### Com Pix real, na Oracle (falta fazer, com o Robert)
 
-1. Na DigitalOcean, criar um aplicativo **separado** a partir de `.do/app-teste.yaml`. O site oficial não muda.
-2. Preencher, criptografadas, `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` da aplicação "Focinhos Amados". Elas nunca passam pelo chat nem pelo GitHub.
-3. Preencher `PUBLIC_URL` com o endereço do aplicativo de teste, `ENTRADA_CENTAVOS` com `100` e `PIX_LIGADO` com `sim`.
-4. No Mercado Pago, cadastrar o webhook `ENDEREÇO/api/pix/loja/aviso`, evento **Pagamentos**.
-5. Testar:
-   - [ ] R$ 1 com a tela aberta: confirma sozinho.
-   - [ ] R$ 1 com a tela fechada: ao voltar, está confirmado, e o aviso chegou.
-   - [ ] Deixar vencer: nada é confirmado.
-   - [ ] Devolver pelo aplicativo do Mercado Pago: o dinheiro volta.
+O servidor da Oracle roda o **site de teste e o serviço juntos**, num endereço próprio. O site oficial continua na DigitalOcean e não muda. O Bet do Bairro continua lá, no endereço dele.
 
-**A conferir nesse teste, porque só a DigitalOcean responde:** se a rota `/api/pix/loja` e o caminho `/aviso` chegam ao serviço como esperado, e o custo mostrado antes de criar. A documentação dá 90.000 GiB-segundos grátis por mês para funções.
+A máquina é uma VM.Standard.E2.1.Micro, com 1 GB de memória. O serviço não instala nada e tem teto de 128 MB. Nada disto foi executado na máquina ainda.
 
-**Antes de cliente de verdade:** trocar para a conta Mercado Pago da loja, só trocando as variáveis, sem Pix em aberto.
+**1. Entrar por SSH e olhar o estado, sem mudar nada:**
+
+```bash
+free -h; df -h /; docker ps
+docker inspect portal-bet --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}'
+docker inspect portal-bet --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}'
+```
+
+O segundo comando mostra a rede do Caddy; o terceiro, onde fica o `Caddyfile`.
+
+**2. Baixar a branch de teste:**
+
+```bash
+git clone --depth 1 -b pix-mercado-pago https://github.com/digitalrobertlima/focinhos-amados ~/focinhos-teste
+cd ~/focinhos-teste/servidor-pix/oracle && cp .env.example .env && chmod 600 .env && nano .env
+```
+
+Preencher `REDE_CADDY` e `PUBLIC_URL`, com o IP da máquina. As chaves ficam para o passo 5.
+
+**3. Subir:** `docker compose up -d --build`
+
+**4. Dar o endereço.** Guardar uma cópia do `Caddyfile` e acrescentar no fim:
+
+```
+focinhos.SEU-IP.nip.io {
+    reverse_proxy focinhos-pix:8000
+}
+```
+
+Conferir e recarregar, sem derrubar o que já está no ar:
+
+```bash
+docker exec portal-bet caddy validate --config /etc/caddy/Caddyfile
+docker exec portal-bet caddy reload --config /etc/caddy/Caddyfile
+```
+
+Se o Caddy não enxergar a mudança (alguns editores trocam o arquivo), use `docker restart portal-bet`.
+
+**5. Ligar o Pix.** No `.env`, direto no servidor: `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` da aplicação "Focinhos Amados", e `PIX_LIGADO=sim`. No Mercado Pago, cadastrar o webhook `https://focinhos.SEU-IP.nip.io/api/pix/loja/aviso`, evento **Pagamentos**. Depois: `docker compose up -d`. As chaves nunca passam pelo chat nem pelo GitHub.
+
+**6. Testar com R$ 1:**
+- [ ] Tela aberta: confirma sozinho.
+- [ ] Tela fechada: ao voltar, está confirmado, e o aviso chegou.
+- [ ] Deixar vencer: nada é confirmado.
+- [ ] Devolver pelo aplicativo do Mercado Pago: o dinheiro volta.
+
+**Desligar tudo:** `docker compose down` nesta pasta e tirar o bloco do `Caddyfile`.
+
+### Antes da versão 0.5
+
+- Decidir onde o serviço mora de vez. Se for na Oracle, com o site na DigitalOcean, falta liberar um endereço para o outro (CORS e CSP).
+- Trocar para a conta Mercado Pago da loja, só trocando as variáveis, sem Pix em aberto.
+- Reserva: a DigitalOcean Functions (`.do/app-teste.yaml`, `servidor-pix/project.yml`) roda o mesmo código. Também não foi testada lá.
 
 ## Diário
 
 - **25/12/2026:** criada a aplicação "Focinhos Amados" no Mercado Pago, na conta CPF do Robert, só para teste. A conta da LTDA ainda precisa ter o acesso recuperado.
-- **25/12/2026:** branch `pix-mercado-pago`, a partir da `proposta-pix-sinal`. Serviço e página prontos, desligados. Escolhida a função na DigitalOcean, onde o site já está, em vez da VPS da Oracle.
+- **25/12/2026:** branch `pix-mercado-pago`, a partir da `proposta-pix-sinal`. Serviço e página prontos, desligados. A primeira ideia de hospedagem era a DigitalOcean Functions.
+- **25/12/2026, depois do primeiro teste do Robert:** sem formulário em `/pix`, porque os dados vêm do agendamento; entrada de R$ 35, opcional; teste na Oracle que ele já tem, já que o Bet do Bairro foi só estudo.
 - A versão 0.5 só é montada depois que tudo acima estiver testado.

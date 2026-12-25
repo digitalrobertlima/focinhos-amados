@@ -609,7 +609,7 @@
     };
     const tpl = (window.CONFIG.waTemplates && window.CONFIG.waTemplates.agendar) || '{petsLista}';
     return tpl.replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? map[k] : '')).replace(/\n{3,}/g, '\n\n').trim()
-      + (S.pedido && S.pedido.pix ? `\n\n💚 *Entrada pelo Pix*\n${reais(S.pedido.pix)} • código ${S.pedido.codigo}\nSei que a entrada não é o valor total: ela é descontada do valor final, fechado no fim do serviço.` : '');
+      + (S.pedido && S.pedido.pix ? `\n\n💚 *Entrada pelo Pix*\n${reais(S.pedido.pix)} • código ${S.pedido.codigo}${S.pedido.pago ? ' • paga ✅' : ''}\nSei que a entrada não é o valor total: ela é descontada do valor final, fechado no fim do serviço.` : '');
   }
 
   /* ---------------- Pedido direto na agenda da loja (desligado por padrão: config.json → agendaLoja) ----------------
@@ -618,6 +618,9 @@
   const agendaLigada = () => cfgLoja().ativo === true && /^[0-9a-f]{64}$/.test(cfgLoja().chave || '') && (cfgLoja().relays || []).length > 0;
   const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const modLoja = () => import('./pedido-loja.mjs');
+  /* Entrada pelo Mercado Pago (config.json → pixSite). Sempre opcional. Fora do ar, vale o Pix direto na chave da loja, se houver. */
+  const comMP = () => !!((window.CONFIG && window.CONFIG.pixSite) || {}).api;
+  const modMP = () => import('./pix-cobranca.mjs');
   const itensDoPedido = () => { const pl = planoAtual(); return S.pets.map((p, i) => ({ hora: pl[i], tosa: temTosa(p), pet: p.nome.trim(), unha: soUnha(p) })); };
   async function carregarVagas() {
     try { window.CONFIG.booking.busy = await (await modLoja()).vagas(); } catch (_) { /* sem isso, a dona resolve na confirmação */ }
@@ -626,30 +629,66 @@
       <span>Ela é descontada do valor final, que é fechado no fim do serviço. O valor muda com o porte, o pelo e o que o pet precisar, como hidratação ou um corte específico. A gente avisa você antes de fazer qualquer extra.</span></div>`;
   function montarPedido() {
     const c = cfgLoja(); const centavos = Math.round(Number(c.entrada) * 100) || 0;
-    const comPix = centavos >= 100 && !!(c.pix && c.pix.chave) && S.pets.some((p) => !soUnha(p));
+    const temChave = !!(c.pix && c.pix.chave); const comPix = centavos >= 100 && (temChave || comMP()) && S.pets.some((p) => !soUnha(p));
     return {
       fig: 'calendario',
       pergunta: comPix ? 'Quer prioridade nesse horário?' : 'Posso enviar seu pedido?',
       dica: `${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}`,
-      corpo: `${comPix ? avisoEntrada(reais(centavos)) : ''}
+      corpo: `${comPix ? avisoEntrada(`<span class="ped-valor">${reais(centavos)}</span>`) : ''}
         <div class="opcoes" role="group" id="ped-opcoes">
-          ${comPix ? `<button type="button" class="opcao linha" id="ped-pix"><span>Pagar entrada de ${reais(centavos)} no Pix<small>Você tem prioridade nesse horário</small></span></button>` : ''}
+          ${comPix ? `<button type="button" class="opcao linha" id="ped-pix"><span><b class="ped-rotulo">Pagar entrada de <span class="ped-valor">${reais(centavos)}</span> no Pix</b><small>Opcional. Você tem prioridade nesse horário</small></span></button>` : ''}
           <button type="button" class="opcao linha" id="ped-sem"><span>${comPix ? 'Pedir sem entrada' : 'Enviar pedido'}<small>A loja confirma o horário com você</small></span></button>
         </div>
         <div id="ped-area" aria-live="polite"></div>
-        <p class="wz-dica pequeno">${esc(c.politica || '')} Suas respostas vão criptografadas: só a loja consegue ler.</p>`,
+        <p class="wz-dica pequeno">${esc(c.politica || '')} Suas respostas vão criptografadas: só a loja consegue ler.${comPix && comMP() ? ' Se você pagar a entrada, seu nome, telefone, pet e horário também vão para o Mercado Pago, que recebe o Pix.' : ''}</p>`,
       ligar(tela) {
         const area = tela.querySelector('#ped-area'); const opcoes = tela.querySelector('#ped-opcoes');
         const assinatura = JSON.stringify([S.dia, itensDoPedido()]);
         const aqui = () => tela.isConnected && atual().id === 'pedido';
         /* Manda antes de mostrar o Pix: se a pessoa pagar e sumir, a loja já tem a ficha. */
-        const mandar = async (loja, pix) => {
-          const novo = { id: loja.novoId(), codigo: pix ? loja.sortearCodigo() : '', pix, assinatura };
+        const mandar = async (loja, pix, mp) => {
+          const novo = { id: loja.novoId(), codigo: mp ? mp.codigo : pix ? loja.sortearCodigo() : '', pix, assinatura, mp };
           await loja.enviar({
             id: novo.id, dia: S.dia, vagas: itensDoPedido(), tutor: S.tutor.nome.trim(), tel: S.tutor.tel, taxi: S.vem !== 'loja',
             texto: mensagemZap(), pix, codigo: novo.codigo, substitui: S.enviados || [],
           });
           S.enviados = [...(S.enviados || []), novo.id].slice(-5); S.pedido = novo; salvarRascunho();
+        };
+        const falhou = () => { opcoes.hidden = false; area.innerHTML = '<p class="vazio">Não consegui enviar agora. Tente de novo ou toque em “Pedir sem entrada”.</p>'; };
+        const pagarMP = async () => {
+          opcoes.hidden = true; area.innerHTML = '<p class="wz-dica">Preparando o Pix…</p>';
+          let mp; let M;
+          try {
+            M = await modMP();
+            if (!S.pedido) mp = await M.cobrar({ nome: S.tutor.nome, tel: S.tutor.tel, pet: S.pets.map((p) => p.nome.trim()).join(' e '), dia: S.dia, hora: planoAtual()[0] });
+          } catch (_) {
+            if (!aqui()) return;
+            if (temChave) pagar(); else { opcoes.hidden = false; area.innerHTML = '<p class="vazio">O Pix está fora do ar agora. Sem problema: a entrada é opcional. Toque em “Pedir sem entrada”.</p>'; }
+            return;
+          }
+          if (!aqui()) return;
+          try { if (mp) await mandar(await modLoja(), mp.centavos, mp); } catch (_) { if (aqui()) falhou(); return; }
+          if (!aqui()) return;
+          const p = S.pedido.mp;
+          area.innerHTML = `${M.htmlPix(p)}<p style="text-align:center"><button type="button" class="btn-texto" id="ped-desistir">Continuar sem pagar</button></p>`;
+          tela.querySelector('.entrada-aviso').hidden = true; tela.querySelector('.wz-pergunta').textContent = 'Agora é só pagar'; tela.scrollTo(0, 0);
+          const pago = () => { S.pedido.pago = true; FA.vibrar([40, 60, 40]); FA.confete(); finalizar(); };
+          const parar = M.vigiar(area, p, (estado) => {
+            if (estado === 'pago') { pago(); return; }
+            if (estado === 'vencido') {
+              area.innerHTML = `<p class="vazio">Este Pix venceu e nada foi cobrado. Não pague o código antigo.</p>
+                <p><button type="button" class="btn btn-principal btn-largo" id="ped-outro">Gerar outro Pix</button></p><p style="text-align:center"><button type="button" class="btn-texto" id="ped-seguir">Continuar sem pagar</button></p>`;
+              area.querySelector('#ped-outro').addEventListener('click', () => { S.pedido = null; pagarMP(); });
+              area.querySelector('#ped-seguir').addEventListener('click', semPix); return;
+            }
+            area.innerHTML = `<p class="vazio">A loja precisa conferir este pagamento. Não pague de novo. Código ${esc(p.codigo)}.</p><p><button type="button" class="btn btn-principal btn-largo" id="ped-seguir">Continuar</button></p>`;
+            area.querySelector('#ped-seguir').addEventListener('click', finalizar);
+          });
+          area.querySelector('#ped-desistir').addEventListener('click', async (e) => {
+            e.target.disabled = true; let estado = ''; try { estado = await M.estadoDe(p); } catch (_) { /* segue sem entrada */ }
+            if (!aqui() || S.pedido.pago) return;
+            parar(); if (estado === 'pago') pago(); else semPix(); // pagou e tocou aqui antes de a tela mudar
+          });
         };
         const pagar = async () => {
           opcoes.hidden = true; area.innerHTML = '<p class="wz-dica">Enviando seu pedido…</p>';
@@ -671,8 +710,7 @@
             area.querySelector('#ped-feito').addEventListener('click', finalizar);
             area.querySelector('#ped-desistir').addEventListener('click', semPix);
           } catch (_) {
-            if (!aqui()) return;
-            opcoes.hidden = false; area.innerHTML = '<p class="vazio">Não consegui enviar agora. Tente de novo ou toque em “Pedir sem entrada”.</p>';
+            if (aqui()) falhou();
           }
         };
         const semPix = async () => {
@@ -681,10 +719,11 @@
           catch (_) { S.pedido = null; } // tudo fora do ar: segue pelo WhatsApp, como sempre
           if (aqui()) finalizar();
         };
-        const bt = tela.querySelector('#ped-pix'); if (bt) bt.addEventListener('click', pagar);
+        const bt = tela.querySelector('#ped-pix'); if (bt) bt.addEventListener('click', comMP() ? pagarMP : pagar);
+        if (comPix && comMP()) modMP().then((M) => M.valor()).then((v) => tela.querySelectorAll('.ped-valor').forEach((e) => { e.textContent = reais(v); })).catch(() => { /* mostra o valor da configuração */ });
         tela.querySelector('#ped-sem').addEventListener('click', semPix);
         if (S.pedido && S.pedido.assinatura !== assinatura) S.pedido = null; // mudou dia, horário ou pets: vai um pedido novo no lugar
-        if (S.pedido && S.pedido.pix) pagar(); // voltou do banco ou recarregou a página
+        if (S.pedido && S.pedido.pix) (S.pedido.mp ? pagarMP : pagar)(); // voltou do banco ou recarregou a página
       },
     };
   }
@@ -703,8 +742,8 @@
         <div class="palco" aria-hidden="true"><div class="objeto cachorro">${D(fig)}</div></div>
         <h1 class="wz-pergunta" tabindex="-1">${naAgenda ? 'Pedido enviado!' : 'Agora é só confirmar no WhatsApp!'}</h1>
         <span class="quando">${quem} · ${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}</span>
-        ${pago ? `<p class="pix" id="pedido-pago"><strong>Entrada de ${reais(pago.pix)} • você tem prioridade</strong><span class="pequeno">A loja confere o Pix e a agenda e confirma com você. A entrada será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
-        ${naAgenda && !pago ? '<p class="pix" id="pedido-ok"><strong>Sua ficha já está com a loja</strong><span class="pequeno">O horário vale depois que a gente confirmar com você.</span></p>' : ''}
+        ${pago ? `<p class="pix" id="pedido-pago"><strong>${pago.pago ? `Entrada de ${reais(pago.pix)} paga ✓` : `Entrada de ${reais(pago.pix)} • você tem prioridade`}</strong><span class="pequeno">${pago.pago ? 'Pagamento confirmado. Você tem prioridade, e a loja confirma o horário com você.' : 'A loja confere o Pix e a agenda e confirma com você.'} A entrada será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
+        ${naAgenda && !pago ? `<p class="pix" id="pedido-ok"><strong>Sua ficha já está com a loja</strong><span class="pequeno">O horário vale depois que a gente confirmar com você.</span>${comMP() && !S.pets.every(soUnha) ? '<a class="btn-texto" id="pagar-depois" href="pix/">Mudou de ideia? Pagar a entrada</a>' : ''}</p>` : ''}
         <ol class="passos">
           <li id="passo-zap">${naAgenda ? `<h3>Fale com a gente, se quiser</h3><p>A loja já recebeu sua ficha. O WhatsApp serve para mandar o vídeo e tirar dúvidas. Se ele estiver fora do ar, a gente liga para o número que você deixou.</p>` : '<h3>Envie a ficha no WhatsApp</h3><p>Ela já vai prontinha. É só tocar em enviar.</p>'}
             <a class="btn btn-zap" id="btn-zap" href="${esc(FA.linkZap(mensagemZap()))}" target="_blank" rel="noopener">${naAgenda ? 'Abrir o WhatsApp' : 'Enviar no WhatsApp'}</a>
@@ -907,7 +946,8 @@
   function finalizar() {
     const tutor = { nome: S.tutor.nome.trim(), tel: S.tutor.tel };
     FA.perfil.salvar(tutor, S.pets);
-    FA.agenda.adicionar({ id: criadoEm = Date.now(), dia: S.dia, hora: S.hora, pets: S.pets.map((p) => p.nome), vem: S.vem, criado: criadoEm, enviado: !!S.pedido });
+    FA.agenda.adicionar({ id: criadoEm = Date.now(), dia: S.dia, hora: S.hora, pets: S.pets.map((p) => p.nome), vem: S.vem, criado: criadoEm, enviado: !!S.pedido,
+      semEntrada: S.pets.every(soUnha), entrada: S.pedido && S.pedido.pago ? { codigo: S.pedido.codigo, centavos: S.pedido.pix } : null });
     apagarRascunho();
     ir({ id: 'final', i: 0 }, 'frente');
   }

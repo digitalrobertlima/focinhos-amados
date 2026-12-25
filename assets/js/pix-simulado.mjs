@@ -3,8 +3,7 @@ let cenario = 'esperando';
 export const simular = (c) => { cenario = c; };
 export async function chamar(acao) {
   await new Promise((ok) => { setTimeout(ok, 400); });
-  if (acao === 'valor') return { centavos: 3000 };
-  if (cenario === 'fora') { cenario = 'esperando'; throw new Error('Não consegui gerar o Pix agora.'); }
-  if (acao === 'cobrar') { cenario = 'esperando'; return { id: '1', senha: 'teste', codigo: 'FATESTE2', centavos: 3000, copia: 'PIX DE TESTE DO FOCINHOS AMADOS. NAO E UM PIX DE VERDADE.', vence: Date.now() + 35 * 60000 }; }
+  if (acao === 'valor') return { centavos: 3500 };
+  if (acao === 'cobrar') { cenario = 'esperando'; return { id: '1', senha: 'teste', codigo: 'FATESTE2', centavos: 3500, copia: 'PIX DE TESTE DO FOCINHOS AMADOS. NAO E UM PIX DE VERDADE.', vence: Date.now() + 35 * 60000 }; }
   return { estado: cenario };
 }

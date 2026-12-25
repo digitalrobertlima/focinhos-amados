@@ -22,7 +22,7 @@ functions:
       - path: "/api"
     envs:
       - { key: PIX_LIGADO, value: "nao" }
-      - { key: ENTRADA_CENTAVOS, value: "100" }
+      - { key: ENTRADA_CENTAVOS, value: "100" } # R$ 1 no teste; de verdade, 3500
       - { key: PUBLIC_URL, value: "${APP_URL}" }
       - { key: AVISO_URL, value: "" }
       # Preencher no painel, marcadas como criptografadas:
