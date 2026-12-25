@@ -13,10 +13,15 @@ const limpo = (v, n) => String(v ?? '').replace(/[<>\p{Cc}]/gu, ' ').replace(/\s
 const resposta = (statusCode, corpo) => ({ statusCode, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, body: JSON.stringify(corpo) });
 class Recusa extends Error { constructor(http, msg) { super(msg); this.http = http; } }
 
+/* No servidor próprio, a dona tem registro e ajustes (servidor-pix/oracle/dona.mjs). Sem eles, tudo funciona igual. */
+export const extras = { anotar: null, ajustes: null };
+function anotar(p, a) { if (extras.anotar) try { extras.anotar(p, a); } catch (e) { console.error('Não anotei o pagamento', p.id, e.code || e.name); } }
+
 function ajustes() {
   const centavos = Number(env('ENTRADA_CENTAVOS') || 3500);
   const c = { chave: env('MP_ACCESS_TOKEN'), segredo: env('MP_WEBHOOK_SECRET'), site: env('PUBLIC_URL').replace(/\/+$/, ''), aviso: env('AVISO_URL'), centavos };
   c.ligado = env('PIX_LIGADO') === 'sim' && !!c.chave && !!c.segredo && /^https:\/\//.test(c.site) && Number.isInteger(centavos) && centavos >= 100 && centavos <= 20000;
+  if (extras.ajustes) { const a = extras.ajustes(c.centavos); c.centavos = a.centavos; c.pausada = !a.ligada; }
   return c;
 }
 
@@ -56,17 +61,27 @@ let guardado = { em: 0, chave: '', l: [] };
 async function reservas(c, agora = false) {
   if (!agora && guardado.chave === c.chave && Date.now() - guardado.em < 20000) return guardado.l;
   const l = [];
-  for (let k = 0; k < 10; k++) {
-    const { http, corpo } = await mercadoPago(c, `/search?status=approved&sort=date_created&criteria=desc&range=date_created&begin_date=NOW-125DAYS&end_date=NOW&limit=100&offset=${k * 100}`);
-    if (http !== 200 || !Array.isArray(corpo.results)) { console.error('Busca recusada', http); throw new Recusa(502, 'Não consegui consultar agora.'); }
-    for (const p of corpo.results) {
-      const a = avaliar(p); const m = p.metadata || {}; if (!a || a.estado !== 'pago' || !(m.dia >= hojeBrasil())) continue;
-      const vagas = String(m.vagas || m.hora || '').split(',').map((t) => ({ hora: t.slice(0, 5), tosa: t.endsWith('t') })).filter((v) => HORA.test(v.hora));
-      l.push({ dia: m.dia, vagas, h: crypto.createHash('sha256').update(a.codigo).digest('hex').slice(0, 10) }); // h: a agenda reconhece o que ela já marcou
-    }
-    if (corpo.results.length < 100) break;
+  for (const p of await buscarTodos(c, 'approved')) {
+    const a = avaliar(p); const m = p.metadata || {}; if (!a || a.estado !== 'pago' || !(m.dia >= hojeBrasil())) continue;
+    const vagas = String(m.vagas || m.hora || '').split(',').map((t) => ({ hora: t.slice(0, 5), tosa: t.endsWith('t') })).filter((v) => HORA.test(v.hora));
+    l.push({ dia: m.dia, vagas, h: crypto.createHash('sha256').update(a.codigo).digest('hex').slice(0, 10) }); // h: a agenda reconhece o que ela já marcou
   }
   guardado = { em: Date.now(), chave: c.chave, l }; return l;
+}
+async function buscarTodos(c, status) {
+  const l = [];
+  for (let k = 0; k < 10; k++) {
+    const { http, corpo } = await mercadoPago(c, `/search?status=${status}&sort=date_created&criteria=desc&range=date_created&begin_date=NOW-125DAYS&end_date=NOW&limit=100&offset=${k * 100}`);
+    if (http !== 200 || !Array.isArray(corpo.results)) { console.error('Busca recusada', http); throw new Recusa(502, 'Não consegui consultar agora.'); }
+    l.push(...corpo.results); if (corpo.results.length < 100) break;
+  }
+  return l;
+}
+/* Repassa no Mercado Pago os últimos 125 dias: o que tiver escapado (máquina desligada, aviso perdido) entra no registro. */
+export async function repassar() {
+  const c = ajustes(); if (!c.ligado) return false;
+  for (const s of ['approved', 'refunded', 'charged_back']) for (const p of await buscarTodos(c, s)) avaliar(p);
+  return true;
 }
 /* As mesmas regras do config.json (booking): 3 cães por horário, 2 se houver tosa, 1 tosa. */
 const faixa = (h) => `${h.slice(0, 3)}${h.slice(3) < '30' ? '00' : '30'}`;
@@ -78,6 +93,7 @@ function cheio(l, x) {
 }
 
 async function cobrar(c, d) {
+  if (c.pausada) throw new Recusa(503, 'A loja não está recebendo entrada agora.');
   const x = conferirDados(d); const codigo = sortearCodigo();
   const l = await reservas(c, true).catch(() => []); // sem a lista, cobra assim mesmo: a loja resolve
   if (cheio(l, x)) throw new Recusa(409, 'Outra pessoa acabou de garantir este horário. Escolha outro.');
@@ -108,7 +124,7 @@ function avaliar(corpo) {
   if (!ref) return null; // pagamento de outro projeto da mesma conta
   let estado = ESTADOS[corpo.status] || 'esperando';
   if (estado === 'pago' && Math.round(Number(corpo.transaction_amount) * 100) !== Number(ref[2])) { console.error('Valor não confere', corpo.id); estado = 'conferir'; }
-  return { estado, codigo: ref[1], centavos: Number(ref[2]), quando: Date.parse(corpo.date_approved) || 0 };
+  const a = { estado, codigo: ref[1], centavos: Number(ref[2]), quando: Date.parse(corpo.date_approved) || 0 }; anotar(corpo, a); return a;
 }
 async function consultar(c, id) {
   const { http, corpo } = await mercadoPago(c, `/${id}`);
@@ -159,7 +175,7 @@ export async function main(evento = {}) {
     let d;
     try { d = JSON.parse(http.isBase64Encoded ? Buffer.from(http.body || '', 'base64').toString() : http.body); } catch { d = null; }
     if (!d || typeof d !== 'object') return resposta(400, { erro: 'Pedido inválido.' });
-    if (d.acao === 'valor') return resposta(200, { centavos: c.centavos });
+    if (d.acao === 'valor') return resposta(200, { centavos: c.pausada ? 0 : c.centavos }); // 0: a dona pausou a entrada
     if (d.acao === 'cobrar') return resposta(200, await cobrar(c, d));
     if (d.acao === 'reservados') return resposta(200, { reservas: await reservas(c) }); // só dia, hora e tosa: nenhum dado do cliente
     if (d.acao === 'conferir') return resposta(200, await conferir(c, d));

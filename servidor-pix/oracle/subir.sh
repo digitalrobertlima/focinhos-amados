@@ -34,7 +34,9 @@ for _ in $(seq 1 20); do
   if curl -fsS --max-time 5 -o /dev/null "https://$endereco/agendar.html" 2>/dev/null; then
     if grep -q '^PIX_LIGADO=sim' .env; then
       lista=$(curl -fsS --max-time 30 -H 'Content-Type: application/json' -d '{"acao":"reservados"}' "https://$endereco/api/pix/loja" 2>/dev/null || true)
-      if [[ "$lista" == '{"reservas":'* ]]; then echo; echo "Horários guardados por quem já pagou: $(grep -o '"dia"' <<<"$lista" | wc -l)"; else echo; echo "ATENÇÃO: não consegui ler os pagamentos no Mercado Pago. Mande um print."; fi
+      if [[ "$lista" == '{"reservas":'* ]]; then echo; echo "Horários guardados por quem já pagou: $(grep -o '"dia"' <<<"$lista" | wc -l)"
+        for _ in 1 2 3 4 5; do reg=$(docker compose logs pix 2>/dev/null | grep -o "Registro próprio: [0-9]* Pix" | tail -1 || true); [ -n "$reg" ] && break; sleep 2; done; echo "${reg:-ATENÇÃO: o registro próprio não respondeu.}"
+      else echo; echo "ATENÇÃO: não consegui ler os pagamentos no Mercado Pago. Mande um print."; fi
     fi
     echo; echo "PRONTO! Abra: https://$endereco/agendar.html"; exit 0
   fi

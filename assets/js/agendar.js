@@ -729,7 +729,12 @@
           if (aqui()) finalizar();
         };
         const bt = tela.querySelector('#ped-pix'); if (bt) bt.addEventListener('click', comMP() ? pagarMP : pagar);
-        if (comPix && comMP()) modMP().then((M) => M.valor()).then((v) => tela.querySelectorAll('.ped-valor').forEach((e) => { e.textContent = reais(v); })).catch(() => { /* mostra o valor da configuração */ });
+        if (comPix && comMP()) modMP().then((M) => M.valor()).then((v) => {
+          if (v) { tela.querySelectorAll('.ped-valor').forEach((e) => { e.textContent = reais(v); }); return; }
+          if (S.pedido || opcoes.hidden) return; // a dona pausou a entrada: some a opção de pagar
+          tela.querySelector('#ped-pix').remove(); tela.querySelector('.entrada-aviso').remove(); tela.querySelector('#ped-explica').remove(); tela.querySelector('.wz-pergunta').textContent = 'Posso enviar seu pedido?';
+          tela.querySelector('#ped-sem span').innerHTML = 'Enviar pedido<small>A loja confirma o horário com você</small>';
+        }).catch(() => { /* mostra o valor da configuração */ });
         tela.querySelector('#ped-sem').addEventListener('click', semPix);
         if (S.pedido && S.pedido.assinatura !== assinatura) S.pedido = null; // mudou dia, horário ou pets: vai um pedido novo no lugar
         if (S.pedido && S.pedido.pix) (S.pedido.mp ? pagarMP : pagar)(); // voltou do banco ou recarregou a página

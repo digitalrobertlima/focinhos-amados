@@ -77,6 +77,6 @@ async function iniciar() {
   const d = { agenda: a.id, pedido: a.pedido || '', nome: t.nome, tel: t.tel, pet: (a.pets || []).join(' e ').slice(0, 40), dia: a.dia, hora: a.hora, ...(a.vagas && a.vagas.length ? { vagas: a.vagas } : {}) };
   if (a.entrada) return telaPago({ ...a.entrada, dados: d }); // já pagou no fim do agendamento
   if (a.semEntrada) return telaSemHorario(); // só unha: não tem entrada
-  try { return telaResumo(d, await valor()); } catch { return telaFora(); }
+  try { const v = await valor(); return v ? telaResumo(d, v) : telaFora(); } catch { return telaFora(); }
 }
 iniciar();

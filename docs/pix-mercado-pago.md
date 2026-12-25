@@ -81,6 +81,25 @@ Para atualizar: `git -C ~/focinhos-teste pull` e o segundo comando de novo. No f
 - Trocar para a conta Mercado Pago da loja, só trocando as variáveis, sem Pix em aberto.
 - Reserva: a DigitalOcean Functions (`.do/app-teste.yaml`, `servidor-pix/project.yml`) roda o mesmo código. Também não foi testada lá.
 
+## Registro dos Pix
+
+Cada Pix pago, devolvido ou a conferir fica em três lugares: no Mercado Pago, num registro próprio na máquina (`pagamentos.jsonl`) e na agenda da loja, se o pedido chegou nela. O registro próprio só cresce: uma devolução vira uma linha nova. Ele fica no volume `registros`, fora do contêiner: atualizar, reiniciar ou `docker compose down` não apagam. **`docker compose down -v` apaga: não use.** Ao ligar e a cada 6 horas, o serviço repassa os últimos 125 dias no Mercado Pago e completa o que faltar. Falta: cópia automática fora da máquina.
+
+## O que a dona controla com as 12 palavras
+
+| Já faz | Onde |
+|---|---|
+| Marcar, mudar e cancelar qualquer horário, mesmo pago | No horário |
+| Fechar e reabrir horário ou dia | "Fechar um horário ou o dia" |
+| Dizer se a entrada foi paga ou não (vale mais que o automático) | "Sinal" |
+| Ver todos os Pix, pausar a entrada e mudar o valor (R$ 1 a R$ 200) | "Pagamentos e entrada" |
+
+Ainda não faz por ali: devolver dinheiro (só no aplicativo do Mercado Pago; depende do ok do Robert), mudar o limite de cães e os horários de atendimento (ficam no `config.json`).
+
+O servidor nunca recebe as palavras: a agenda assina o pedido e ele confere com o código público. O valor salvo pela dona vale mais que o `ENTRADA_CENTAVOS`.
+
+**Se perder as palavras:** com o celular e o PIN, dá para ver de novo em "Ajustes e segurança". Sem o celular e sem as palavras, ninguém recupera a agenda: é preciso criar outra e trocar o código no site. Os Pix continuam no Mercado Pago e no registro. Por isso: palavras em dois papéis, em dois lugares.
+
 ## Diário
 
 - **25/12/2026:** criada a aplicação "Focinhos Amados" no Mercado Pago, na conta CPF do Robert, só para teste. A conta da LTDA ainda precisa ter o acesso recuperado.
@@ -94,5 +113,7 @@ Para atualizar: `git -C ~/focinhos-teste pull` e o segundo comando de novo. No f
   - Só pagamento guarda horário; Pix gerado e não pago, não. Antes de gerar o Pix, o site confere de novo se ainda cabe.
   - Dois pagaram juntos o último lugar: vale quem pagou primeiro. O outro aparece em vermelho, para combinar outro horário ou devolver. A devolução é sempre manual.
   - Paga depois, em `/pix`, também marca o horário certo na agenda.
-  - Falta conferir na conta real a busca do Mercado Pago (`/v1/payments/search`): aqui ela só rodou simulada. O `subir.sh` mostra quantos horários pagos encontrou.
+  - A busca do Mercado Pago (`/v1/payments/search`) funcionou na conta real: o `subir.sh` achou os 2 Pix de teste.
+  - Limite confirmado pelo Robert: 3 cães por horário, 2 se houver tosa.
+- **25/12/2026, pedidos do Robert:** nenhum dado de Pix pode se perder, e a mãe tem controle total pelas 12 palavras.
 - A versão 0.5 só é montada depois que tudo acima estiver testado.

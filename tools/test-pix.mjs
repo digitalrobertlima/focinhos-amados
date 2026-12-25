@@ -3,7 +3,8 @@
    Uso: npm run test:pix   (Node 22+; PUPPETEER_EXECUTABLE_PATH se o Chrome não estiver no padrão; FOTOS=pasta guarda as telas; SO="parte do nome" roda só esse teste) */
 import crypto from 'node:crypto'; import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process'; import assert from 'node:assert/strict';
-import { main } from '../servidor-pix/packages/pix/loja/index.js';
+import { main, extras, repassar } from '../servidor-pix/packages/pix/loja/index.js'; import { criar } from '../servidor-pix/oracle/dona.mjs';
+import { finalizeEvent, generateSecretKey, getPublicKey } from '../assets/js/vendor/nostr.mjs';
 
 const raiz = path.resolve(import.meta.dirname, '..'); let falhas = 0; let total = 0;
 const caso = async (nome, fn) => { if (process.env.SO && !nome.includes(process.env.SO)) return; total++; try { await fn(); console.log(`[OK] ${nome}`); } catch (e) { falhas++; console.error(`[FALHOU] ${nome}\n`, e); } };
@@ -24,7 +25,7 @@ globalThis.fetch = async (url, o = {}) => {
     const b = JSON.parse(o.body); assert.ok(o.headers['X-Idempotency-Key']); const id = ++MP.n;
     const p = { id, status: 'pending', ...b, point_of_interaction: { transaction_data: { qr_code: `00020126COPIA${id}` } } }; MP.pagos.set(String(id), p); return json(201, p);
   }
-  if (url.includes('/search?status=approved')) { const l = [...MP.pagos.values()].filter((x) => x.status === 'approved'); const k = Number(url.match(/offset=(\d+)/)[1]); return json(200, { results: l.slice(k, k + 100) }); }
+  if (url.includes('/search?status=')) { const st = url.match(/status=(\w+)/)[1]; const l = [...MP.pagos.values()].filter((x) => x.status === st); const k = Number(url.match(/offset=(\d+)/)[1]); return json(200, { results: l.slice(k, k + 100) }); }
   const busca = url.match(/\/search\?external_reference=(.+)$/); if (busca) return json(200, { results: [...MP.pagos.values()].filter((x) => x.external_reference === busca[1]) });
   const p = MP.pagos.get(url.split('/').pop()); return p ? json(200, p) : json(404, {});
 };
@@ -95,15 +96,35 @@ await caso('Mercado Pago fora do ar: erro claro, e o aviso pede para tentar de n
   assert.equal((await chamar({ acao: 'cobrar', ...DADOS })).http, 502); assert.equal((await chamar({ acao: 'estado', id: r.id, senha: r.senha })).http, 502); assert.equal((await avisar(r.id)).http, 502); MP.fora = false;
 });
 
+await caso('registro próprio: guarda todo Pix pago, sobrevive a reinício e linha cortada, só a dona abre; ela pausa e muda o valor', async () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'fa-reg-')); const pasta = path.join(base, 'registros'); const site = path.join(base, 'site'); const sk = generateSecretKey(); MP.pagos.clear();
+  fs.mkdirSync(path.join(site, 'assets/js/vendor'), { recursive: true }); fs.copyFileSync(path.join(raiz, 'assets/js/vendor/nostr.mjs'), path.join(site, 'assets/js/vendor/nostr.mjs')); fs.writeFileSync(path.join(site, 'config.json'), JSON.stringify({ agendaLoja: { chave: getPublicKey(sk) } }));
+  const ligar = async () => { const d = await criar({ pasta, site }); extras.anotar = d.anotar; extras.ajustes = d.ajustes; return d; }; const linhas = () => fs.readFileSync(path.join(pasta, 'pagamentos.jsonl'), 'utf8').trim().split('\n');
+  let seg = 0; const pede = (d, acao, dados = {}, { chave = sk, na = acao, em = Math.floor(Date.now() / 1000) + (seg += 1) } = {}) => { const [http, r] = d.responder(JSON.stringify({ acao, prova: finalizeEvent({ kind: 27235, created_at: em, tags: [['acao', na]], content: JSON.stringify(dados) }, chave) }), 3500); return { http, ...r }; };
+  try {
+    let d = await ligar(); const a = await chamar({ acao: 'cobrar', ...DADOS }); assert.equal(d.quantos(), 0); const p = MP.pagos.get(a.id); Object.assign(p, { status: 'approved', date_approved: '2026-12-25T10:00:00.000-04:00', transaction_details: { net_received_amount: 34.65 } });
+    await avisar(a.id); await avisar(a.id); await chamar({ acao: 'estado', id: a.id, senha: a.senha }); assert.equal(linhas().length, 1); assert.equal(fs.statSync(path.join(pasta, 'pagamentos.jsonl')).mode & 0o77, 0); assert.ok(!/8888/.test(linhas()[0]));
+    const escapou = await chamar({ acao: 'cobrar', ...DADOS, pet: 'Mel' }); MP.pagos.get(escapou.id).status = 'approved'; // pagou com a máquina desligada: o aviso se perdeu
+    fs.appendFileSync(path.join(pasta, 'pagamentos.jsonl'), '{"id":"9","est'); d = await ligar(); assert.equal(d.quantos(), 1); assert.equal(await repassar(), true); assert.equal(d.quantos(), 2);
+    const v = pede(d, 'pagamentos'); assert.equal(v.http, 200); assert.deepEqual(v.ajustes, { ligada: true, centavos: 3500 }); const x = v.pagamentos.find((q) => q.codigo === a.codigo); assert.deepEqual([x.nome, x.pet, x.estado, x.centavos, x.caiu], ['Ana', 'Thor', 'pago', 3500, 3465]);
+    p.status = 'refunded'; await repassar(); p.status = 'approved'; await repassar(); d = await ligar(); assert.equal(pede(d, 'pagamentos').pagamentos.find((q) => q.codigo === a.codigo).estado, 'devolvido'); assert.ok(linhas().some((l) => l.includes(a.codigo) && l.includes('"pago"'))); // o histórico continua lá
+    // quem não é a dona não vê nem muda nada
+    const agora = Math.floor(Date.now() / 1000); for (const r of [pede(d, 'pagamentos', {}, { chave: generateSecretKey() }), pede(d, 'pagamentos', {}, { na: 'ajustar' }), pede(d, 'pagamentos', {}, { em: agora - 700 }), pede(d, 'ajustar', { ligada: false, centavos: 100 }, { chave: generateSecretKey() })]) { assert.equal(r.http, 403); assert.equal(r.pagamentos, undefined); }
+    for (const c of ['', 'null', '{}', '{"acao":"pagamentos"}', '{"acao":"pagamentos","prova":{"tags":null}}']) assert.ok(d.responder(c, 3500)[0] >= 400);
+    { const falsa = finalizeEvent({ kind: 27235, created_at: agora, tags: [['acao', 'ajustar']], content: '{"ligada":true,"centavos":3500}' }, sk); assert.equal(d.responder(JSON.stringify({ acao: 'ajustar', prova: { ...falsa, content: '{"ligada":true,"centavos":100}' } }), 3500)[0], 403); }
+    assert.equal(pede(d, 'ajustar', { ligada: true, centavos: 50 }).http, 400); const em = agora + 300; assert.equal(pede(d, 'ajustar', { ligada: true, centavos: 4000 }, { em }).http, 200); assert.equal((await chamar({ acao: 'cobrar', ...DADOS })).centavos, 4000); assert.equal(pede(d, 'ajustar', { ligada: true, centavos: 3500 }, { em }).http, 409);
+    assert.equal(pede(d, 'ajustar', { ligada: false, centavos: 4000 }, { em: em + 1 }).http, 200); d = await ligar(); assert.equal((await chamar({ acao: 'valor' })).centavos, 0); assert.equal((await chamar({ acao: 'cobrar', ...DADOS })).http, 503); assert.equal((await chamar({ acao: 'estado', id: escapou.id, senha: escapou.senha })).estado, 'pago'); // pausada, mas quem já pagou continua valendo
+  } finally { extras.anotar = null; extras.ajustes = null; MP.pagos.clear(); fs.rmSync(base, { recursive: true, force: true }); }
+});
 await caso('servidor próprio (Oracle): serviço, site, /pix e limites', async () => {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'fa-ora-')); fs.mkdirSync(path.join(pasta, 'site/pix'), { recursive: true }); fs.writeFileSync(path.join(pasta, 'site/pix/index.html'), 'pagina pix'); fs.writeFileSync(path.join(pasta, 'segredo.txt'), 'segredo');
-  const f = spawn('node', [path.join(raiz, 'servidor-pix/oracle/servidor.mjs')], { env: { ...process.env, PORT: '0', SITE: path.join(pasta, 'site'), PIX_LIGADO: 'nao' } });
+  const f = spawn('node', [path.join(raiz, 'servidor-pix/oracle/servidor.mjs')], { env: { ...process.env, PORT: '0', SITE: path.join(pasta, 'site'), PIX_LIGADO: 'nao', REGISTROS: path.join(pasta, 'registros') } });
   const porta = await new Promise((ok) => { f.stdout.on('data', (d) => { const m = String(d).match(/porta (\d+)/); if (m) ok(m[1]); }); });
   const pedir = (caminho, method = 'GET', corpo) => new Promise((ok, erro) => { const q = http.request({ port: porta, path: caminho, method }, async (r) => { let b = ''; for await (const x of r) b += x; ok({ s: r.statusCode, b, l: r.headers.location }); }); q.on('error', erro); q.end(corpo); });
   try {
     assert.deepEqual([(await pedir('/pix')).s, (await pedir('/pix')).l], [301, '/pix/']); assert.equal((await pedir('/pix/')).b, 'pagina pix');
     for (const x of ['/../segredo.txt', '/%2e%2e/segredo.txt', '/..%2fsegredo.txt', '/%zz']) { const r = await pedir(x); assert.ok(r.s >= 400 && !r.b.includes('segredo'), x); }
-    const r = await pedir('/api/pix/loja', 'POST', '{"acao":"valor"}'); assert.equal(r.s, 503); assert.match(r.b, /desligado/); assert.equal((await pedir('/api/pix/loja/aviso', 'POST', '{}')).s, 503);
+    const r = await pedir('/api/pix/loja', 'POST', '{"acao":"valor"}'); assert.equal(r.s, 503); assert.match(r.b, /desligado/); assert.equal((await pedir('/api/pix/loja/aviso', 'POST', '{}')).s, 503); assert.equal((await pedir('/api/pix/loja/dona')).s, 405); assert.equal((await pedir('/api/pix/loja/dona', 'POST', '{"acao":"pagamentos"}')).s, 403);
     assert.equal((await pedir('/api/pix/loja', 'POST', 'x'.repeat(20000)).catch(() => ({ s: 413 }))).s, 413); assert.equal((await pedir('/pix/')).s, 200);
   } finally { f.kill(); fs.rmSync(pasta, { recursive: true, force: true }); }
 });

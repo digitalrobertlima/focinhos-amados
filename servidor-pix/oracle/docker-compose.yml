@@ -9,6 +9,8 @@ services:
     env_file: .env
     environment:
       PUBLIC_URL: https://${ENDERECO:?Rode o subir.sh}
+    volumes:
+      - registros:/registros # o registro de todos os Pix: sobrevive a atualizar, reiniciar e desligar
     mem_limit: 128m
     read_only: true
     cap_drop: [ALL]
@@ -28,4 +30,5 @@ services:
     logging: *registro
     depends_on: [pix]
 volumes:
+  registros:
   certificados:

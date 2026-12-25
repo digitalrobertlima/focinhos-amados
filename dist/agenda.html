@@ -89,6 +89,16 @@
         <button type="button" class="btn btn-claro btn-largo" id="avisos-testar" style="margin-top:10px">Testar o aviso</button>
         <h3>Aplicativo</h3><p class="pequeno" id="versao-atual"></p><button type="button" class="btn btn-claro btn-largo" id="versao-procurar">Procurar atualização</button>
       </details>
+      <details class="cartao" id="pagamentos" hidden><summary>Pagamentos e entrada</summary>
+        <p class="pequeno" id="pg-situacao" role="status"></p>
+        <form id="pg-ajustes" hidden>
+          <h3>Entrada pelo Pix no site</h3>
+          <label class="ag-liga"><input type="checkbox" id="pg-ligada"> Oferecer a entrada aos clientes</label>
+          <div class="campo"><label for="pg-valor">Valor da entrada, em reais</label><input id="pg-valor" class="entrada" inputmode="decimal" autocomplete="off" required></div>
+          <button class="btn btn-principal btn-largo">Salvar</button></form>
+        <h3>Todos os Pix</h3><p class="muted pequeno">Nada é apagado daqui. Para devolver, use o aplicativo do Mercado Pago: a agenda mostra sozinha.</p>
+        <div id="pg-lista"></div>
+      </details>
       <details class="cartao" id="copia"><summary>Cópia no Google</summary>
         <p class="muted pequeno">O arquivo vai trancado: o Google guarda, mas não consegue ler. Só abre com as 12 palavras, que não vão junto.</p>
         <p class="pequeno" id="copia-quando"></p>

@@ -142,6 +142,33 @@ async function juntar(eventos) {
   }
   return { la, novos };
 }
+/* ---------- Pagamentos: o registro fica no servidor; só abre com a assinatura feita pelas 12 palavras ---------- */
+async function falarComServidor(acao, dados = {}) {
+  const prova = finalizeEvent({ kind: 27235, created_at: Math.floor(Date.now() / 1000), tags: [['acao', acao]], content: JSON.stringify(dados) }, sk);
+  let r; let j;
+  try { r = await fetch(`${window.CONFIG.pixSite.api}/dona`, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, prova }), signal: AbortSignal.timeout(15000) }); j = await r.json(); }
+  catch { throw new Error('Não consegui abrir os pagamentos agora. Confira a internet e tente de novo.'); }
+  if (!r.ok) throw new Error(j.erro || 'Não consegui agora.'); return j;
+}
+function pintarPagamentos({ ajustes, pagamentos }) {
+  $('pg-ajustes').hidden = false; $('pg-ligada').checked = ajustes.ligada; $('pg-valor').value = (ajustes.centavos / 100).toFixed(2).replace('.', ',');
+  const mes = hoje().slice(0, 7); const doMes = pagamentos.filter((p) => p.estado === 'pago' && FA.ymd(new Date(p.pagoEm || p.visto)).startsWith(mes));
+  $('pg-situacao').textContent = `Entradas recebidas neste mês: ${doMes.length} · ${reais(doMes.reduce((n, p) => n + p.centavos, 0))}${ajustes.ligada ? '' : ' · Entrada pausada no site'}`;
+  $('pg-lista').innerHTML = pagamentos.map((p) => {
+    const i = lista().find((x) => x.codigo === p.codigo && x.estado !== 'cancelado') || lista().find((x) => x.codigo === p.codigo); const dt = new Date(p.pagoEm || p.visto);
+    const onde = i ? `${quando(i.dia, i.hora)}${i.estado === 'cancelado' ? ' (cancelado)' : ''}` : N.DIA.test(p.dia) ? `${quando(p.dia, p.hora)} · não achei na agenda` : '';
+    return `<div class="ag-pix"><b>${esc(p.pet || 'Pet')}${p.nome ? ` · ${esc(p.nome)}` : ''}</b><b>${reais(p.centavos)}</b><small>${{ pago: 'Pago', devolvido: 'Devolvido', conferir: 'Conferir no Mercado Pago' }[p.estado]} · ${dt.toLocaleDateString('pt-BR')} ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${esc(p.codigo)}${p.caiu && p.estado === 'pago' ? ` · caiu ${reais(p.caiu)}` : ''}</small>${onde ? `<small>Horário: ${esc(onde)}</small>` : ''}</div>`;
+  }).join('') || '<p class="vazio">Nenhuma entrada paga ainda.</p>';
+}
+async function abrirPagamentos() {
+  $('pg-situacao').textContent = 'Abrindo…'; try { pintarPagamentos(await falarComServidor('pagamentos')); } catch (e) { $('pg-situacao').textContent = e.message; }
+}
+async function salvarAjustes(ev) {
+  ev.preventDefault(); const centavos = Math.round(Number($('pg-valor').value.trim().replace(/^R\$\s*/, '').replace(',', '.')) * 100); const ligada = $('pg-ligada').checked;
+  if (!(centavos >= 100 && centavos <= 20000)) { $('pg-situacao').textContent = 'O valor precisa ficar entre R$ 1 e R$ 200.'; return; }
+  const b = ev.target.querySelector('button'); b.disabled = true;
+  try { pintarPagamentos(await falarComServidor('ajustar', { ligada, centavos })); $('pg-situacao').textContent = `Salvo ✓ ${ligada ? `Entrada de ${reais(centavos)} no site.` : 'Entrada pausada no site.'}`; } catch (e) { $('pg-situacao').textContent = e.message; } finally { b.disabled = false; }
+}
 /* ---------- Cópia de segurança: um arquivo trancado, que a dona guarda no Google Drive (ou onde quiser) ---------- */
 const TIPO_COPIA = 'agenda-focinhos';
 function pintarCopia() {
@@ -416,6 +443,7 @@ function iniciar() {
     $('avisos-testar').addEventListener('click', () => APP.testarAviso()); $('avisos-liberar').addEventListener('click', () => APP.liberar());
     window.addEventListener('app:pedido', () => { if (sk) sincronizar(); }); window.addEventListener('app:erro', (e) => avisar(e.detail)); window.addEventListener('app:voltou', () => { if (sk) { pintarAvisos(); sincronizar(); } });
   }
+  $('pagamentos').hidden = !comMP(); $('pagamentos').addEventListener('toggle', (e) => { if (e.target.open && sk) abrirPagamentos(); }); $('pg-ajustes').addEventListener('submit', salvarAjustes);
   $('copia-depois').addEventListener('click', () => { A.copiaDepois = Date.now() + DIA_MS; salvar(); pintarCopia(); });
   $('copia-arquivo').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await trazerCopia(f); } catch (x) { avisar(x.message); } window.scrollTo(0, 0); });
   $('testar').addEventListener('click', async (e) => {

@@ -6,6 +6,7 @@ import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'
 import assert from 'node:assert/strict';
 import { WebSocketServer } from 'ws';
 import * as N from '../assets/js/loja-nucleo.mjs';
+import { criar } from '../servidor-pix/oracle/dona.mjs';
 import { publicar, buscar } from '../assets/js/loja-rede.mjs';
 import { generateSecretKey, getPublicKey, verifyEvent } from '../assets/js/vendor/nostr.mjs';
 import { privateKeyFromSeedWords, generateSeedWords, wordlist } from '../assets/js/vendor/nostr-palavras.mjs';
@@ -90,9 +91,10 @@ for (const f of ['agendar.html', 'agenda.html', 'agenda.webmanifest', 'index.htm
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const MP = { api: '', estado: {}, n: 0 }; // serviço do Pix de mentira
 const site = http.createServer(async (q, r) => {
-  if (q.url === '/api/pix/loja') {
+  if (q.url.startsWith('/api/pix/loja')) {
     let b = ''; for await (const x of q) b += x; const d = JSON.parse(b); const diz = (s, o) => { r.writeHead(s, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
-    if (MP.fora) return diz(502, { erro: 'fora' }); if (d.acao === 'valor') return diz(200, { centavos: 3500 });
+    if (MP.fora) return diz(502, { erro: 'fora' }); if (q.url.endsWith('/dona')) return diz(...MP.dona.responder(b, 3500));
+    if (d.acao === 'valor') { const x = MP.dona ? MP.dona.ajustes(3500) : { ligada: true, centavos: 3500 }; return diz(200, { centavos: x.ligada ? x.centavos : 0 }); }
     if (d.acao === 'cobrar') { MP.n++; return diz(200, { id: String(MP.n), senha: 'x', codigo: MP.ultimo = `FATESTE${MP.n + 1}`, centavos: 3500, copia: 'x', vence: Date.now() + 2e6 }); }
     if (d.acao === 'reservados') return diz(200, { reservas: MP.reservas || [] });
     if (d.acao === 'estado') return diz(200, { estado: MP.estado.tela || 'esperando' });
@@ -260,6 +262,16 @@ await caso('quem pagou tem prioridade: horário guardado sem ninguém mexer; doi
   MP.reservas = [{ dia: DIA, vagas: Array(3).fill({ hora: '17:00', tosa: false }), h: 'dele' }]; MP.estado.tela = 'pago'; await q.reload(); await q.espera('final'); assert.match(await q.texto('.final'), /17:00[\s\S]*paga ✓[\s\S]*fica guardado para você/); MP.reservas = []; MP.estado.tela = '';
   await dona.evaluate((x) => [...document.querySelectorAll('#falta .ag-item')].find((e) => e.innerText.includes(x) && /já estava cheio/.test(e.innerText)).querySelector('[data-acao=cancelar]').click(), h); await ver(h, (l) => !l.some((t) => /já estava cheio/.test(t)));
   assert.match(dona.dialogos.pop(), /aplicativo do Mercado Pago/); for (const x of [...p, s, q]) assert.deepEqual(x.erros, []); assert.deepEqual(dona.erros, []); MP.api = '';
+});
+await caso('dona no controle: vê todos os pagamentos, pausa a entrada e muda o valor; sem as palavras, nada abre', async () => {
+  MP.api = '/api/pix/loja'; MP.dona = await criar({ pasta: path.join(copia, 'registros'), site: copia }); const cod = await dona.evaluate(() => document.querySelector('#falta').innerText) && MP.ultimo;
+  const pg = (id, codigo, estado, pet) => MP.dona.anotar({ id, transaction_amount: 35, transaction_details: { net_received_amount: 34.65 }, metadata: { tutor: 'Ana <b>', pet, dia: DIA, hora: '14:30' } }, { estado, codigo, quando: Date.now() }); pg(1, cod, 'pago', 'Thor'); pg(2, 'FA222222', 'pago', 'Mel'); pg(2, 'FA222222', 'devolvido', 'Mel');
+  const p = dona; await p.reload(); await p.waitForSelector('#e-abrir:not([hidden])'); await p.type('#pin', '246810'); await p.click('#e-abrir button'); await p.ate('#quando', /em dia/); await p.click('#pagamentos summary'); await p.ate('#pg-lista', /Thor · Ana[\s\S]*Pago/);
+  const t = await p.texto('#pg-lista'); assert.match(t, /caiu R\$\s34,65[\s\S]*Horário: .+17:00/); assert.match(t, /Mel[\s\S]*Devolvido[\s\S]*não achei na agenda/); assert.match(await p.texto('#pg-situacao'), /neste mês: 1 · R\$\s35,00/); assert.equal(await p.$('#pg-lista b b'), null); await p.foto('f1-pagamentos');
+  const salvar = async (v, re) => { await p.$eval('#pg-valor', (e, x) => { e.value = x; }, v); await p.click('#pg-ajustes button'); await p.ate('#pg-situacao', re); await new Promise((ok) => { setTimeout(ok, 1100); }); };
+  await salvar('abc', /entre R\$ 1 e R\$ 200/); await salvar('42,50', /Salvo ✓ Entrada de R\$\s42,50/); let c = await abrir(); await ateRevisao(c, '16:00'); await c.espera('pedido'); await c.ate('.wz-tela:last-child', /Pagar entrada de R\$\s42,50/);
+  await p.click('#pg-ligada'); await salvar('42,50', /pausada no site/); c = await abrir(); await ateRevisao(c, '16:00'); await c.espera('pedido'); await c.ate('.wz-tela:last-child', /Posso enviar seu pedido/); assert.equal(await c.$('#ped-pix'), null); await c.toca('Enviar pedido'); await c.espera('final'); assert.deepEqual(c.erros, []);
+  MP.fora = true; await p.click('#pg-ajustes button'); await p.ate('#pg-situacao', /fora/); MP.fora = false; assert.deepEqual(p.erros, []); MP.api = ''; MP.dona = null;
 });
 await caso('tudo fora do ar: o cliente cai no caminho do WhatsApp de hoje', async () => {
   R.forEach((r) => { r.modo = 'fora'; }); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('pedido'); await p.toca('Pagar entrada'); await p.ate('.wz-tela:last-child', /Não consegui enviar/);
