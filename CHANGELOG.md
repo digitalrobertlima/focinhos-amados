@@ -2,6 +2,7 @@
 - Entrada pelo Mercado Pago no fim do agendamento, **desligada** e sempre opcional: o cliente não digita nada de novo e a tela confirma sozinha. O valor (R$ 35) fica no serviço, nunca no site. Guia em `docs/pix-mercado-pago.md`.
 - Página `/pix`: paga depois a entrada do horário já pedido, sem formulário.
 - "Apagar meus dados" também apaga o Pix em aberto.
+- Quem paga a entrada fica com o horário guardado, sem ninguém marcar à mão. A agenda mostra pago, vencido ou devolvido e avisa se dois pagarem o mesmo lugar.
 - Testes: `npm run test:pix`.
 
 ## 0.4.14

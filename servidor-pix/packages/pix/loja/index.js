@@ -32,6 +32,7 @@ async function mercadoPago(c, caminho, opcoes = {}) {
 /* Senha de consulta: sem ela, ninguém descobre o estado de um pagamento chutando números. */
 const senhaDe = (c, id) => crypto.createHmac('sha256', c.chave).update(`estado:${id}`).digest('hex').slice(0, 32);
 const iguais = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem 0/O, 1/I/L
 const sortearCodigo = () => `FA${Array.from({ length: 6 }, () => LETRAS[crypto.randomInt(LETRAS.length)]).join('')}`;
 const hojeBrasil = (dias = 0) => new Date(Date.now() - 3 * 36e5 + dias * 864e5).toISOString().slice(0, 10);
@@ -43,12 +44,43 @@ function conferirDados(d) {
   if (!/^\d{10,11}$/.test(x.tel)) throw new Recusa(400, 'Confira o telefone, com DDD.');
   const d2 = new Date(`${x.dia}T12:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(x.dia) || Number.isNaN(+d2) || d2.toISOString().slice(0, 10) !== x.dia || x.dia < hojeBrasil() || x.dia > hojeBrasil(120)) throw new Recusa(400, 'Confira o dia.');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.hora)) throw new Recusa(400, 'Confira o horário.');
+  if (!HORA.test(x.hora)) throw new Recusa(400, 'Confira o horário.');
+  const v = d.vagas === undefined ? [{ hora: x.hora, tosa: false }] : d.vagas; // uma por cão; corte de unha não ocupa horário
+  if (!Array.isArray(v) || !v.length || v.length > 6 || v.some((i) => !i || !HORA.test(i.hora))) throw new Recusa(400, 'Confira o horário.');
+  x.vagas = v.map((i) => ({ hora: i.hora, tosa: i.tosa === true }));
   return x;
+}
+
+/* Horários de quem já pagou. Não há banco de dados: a lista vem do Mercado Pago, que guarda tudo mesmo se esta máquina reiniciar. */
+let guardado = { em: 0, chave: '', l: [] };
+async function reservas(c, agora = false) {
+  if (!agora && guardado.chave === c.chave && Date.now() - guardado.em < 20000) return guardado.l;
+  const l = [];
+  for (let k = 0; k < 10; k++) {
+    const { http, corpo } = await mercadoPago(c, `/search?status=approved&sort=date_created&criteria=desc&range=date_created&begin_date=NOW-125DAYS&end_date=NOW&limit=100&offset=${k * 100}`);
+    if (http !== 200 || !Array.isArray(corpo.results)) { console.error('Busca recusada', http); throw new Recusa(502, 'Não consegui consultar agora.'); }
+    for (const p of corpo.results) {
+      const a = avaliar(p); const m = p.metadata || {}; if (!a || a.estado !== 'pago' || !(m.dia >= hojeBrasil())) continue;
+      const vagas = String(m.vagas || m.hora || '').split(',').map((t) => ({ hora: t.slice(0, 5), tosa: t.endsWith('t') })).filter((v) => HORA.test(v.hora));
+      l.push({ dia: m.dia, vagas, h: crypto.createHash('sha256').update(a.codigo).digest('hex').slice(0, 10) }); // h: a agenda reconhece o que ela já marcou
+    }
+    if (corpo.results.length < 100) break;
+  }
+  guardado = { em: Date.now(), chave: c.chave, l }; return l;
+}
+/* As mesmas regras do config.json (booking): 3 cães por horário, 2 se houver tosa, 1 tosa. */
+const faixa = (h) => `${h.slice(0, 3)}${h.slice(3) < '30' ? '00' : '30'}`;
+function cheio(l, x) {
+  return x.vagas.some(({ hora }) => {
+    const aqui = (v) => v.filter((i) => faixa(i.hora) === faixa(hora)); const todas = [...aqui(l.filter((r) => r.dia === x.dia).flatMap((r) => r.vagas)), ...aqui(x.vagas)];
+    const tosas = todas.filter((i) => i.tosa).length; return tosas > 1 || todas.length > (tosas ? 2 : 3);
+  });
 }
 
 async function cobrar(c, d) {
   const x = conferirDados(d); const codigo = sortearCodigo();
+  const l = await reservas(c, true).catch(() => []); // sem a lista, cobra assim mesmo: a loja resolve
+  if (cheio(l, x)) throw new Recusa(409, 'Outra pessoa acabou de garantir este horário. Escolha outro.');
   const vence = Date.now() + VALIDADE_MIN * 60000;
   const [ano, mes, dia] = x.dia.split('-');
   const { http, corpo } = await mercadoPago(c, '', {
@@ -61,7 +93,7 @@ async function cobrar(c, d) {
       notification_url: `${c.site}/api/pix/loja/aviso?source_news=webhooks`,
       // O Mercado Pago exige um e-mail. Não pedimos o do cliente: vai um endereço da loja, único por cobrança.
       payer: { email: `entrada-${codigo.toLowerCase()}@focinhosamados.com.br`, first_name: x.nome },
-      metadata: { codigo, tutor: x.nome, telefone: x.tel, pet: x.pet, dia: x.dia, hora: x.hora },
+      metadata: { codigo, tutor: x.nome, telefone: x.tel, pet: x.pet, dia: x.dia, hora: x.hora, vagas: x.vagas.map((v) => v.hora + (v.tosa ? 't' : '')).join(',') },
     }),
   });
   const copia = corpo?.point_of_interaction?.transaction_data?.qr_code;
@@ -71,15 +103,29 @@ async function cobrar(c, d) {
 }
 
 const ESTADOS = { approved: 'pago', pending: 'esperando', in_process: 'esperando', authorized: 'esperando', cancelled: 'vencido', rejected: 'vencido', refunded: 'devolvido', charged_back: 'devolvido' };
+function avaliar(corpo) {
+  const ref = String(corpo.external_reference || '').match(/^focinhos-(FA[A-Z2-9]{6})-(\d+)$/);
+  if (!ref) return null; // pagamento de outro projeto da mesma conta
+  let estado = ESTADOS[corpo.status] || 'esperando';
+  if (estado === 'pago' && Math.round(Number(corpo.transaction_amount) * 100) !== Number(ref[2])) { console.error('Valor não confere', corpo.id); estado = 'conferir'; }
+  return { estado, codigo: ref[1], centavos: Number(ref[2]), quando: Date.parse(corpo.date_approved) || 0 };
+}
 async function consultar(c, id) {
   const { http, corpo } = await mercadoPago(c, `/${id}`);
   if (http === 404) return null;
   if (http !== 200) { console.error('Consulta recusada', http); throw new Recusa(502, 'Não consegui consultar agora.'); }
-  const ref = String(corpo.external_reference || '').match(/^focinhos-(FA[A-Z2-9]{6})-(\d+)$/);
-  if (!ref) return null; // pagamento de outro projeto da mesma conta
-  let estado = ESTADOS[corpo.status] || 'esperando';
-  if (estado === 'pago' && Math.round(Number(corpo.transaction_amount) * 100) !== Number(ref[2])) { console.error('Valor não confere', id); estado = 'conferir'; }
-  return { estado, codigo: ref[1], centavos: Number(ref[2]) };
+  return avaliar(corpo);
+}
+/* A agenda da loja pergunta pelos códigos que ela já tem. Devolve só o estado de cada um, sem nenhum dado do cliente. */
+async function conferir(c, d) {
+  const l = Array.isArray(d.entradas) ? d.entradas : [];
+  if (!l.length || l.length > 10 || l.some((e) => !e || !/^FA[A-Z2-9]{6}$/.test(e.codigo) || !Number.isInteger(e.centavos) || e.centavos < 1 || e.centavos > 100000)) throw new Recusa(400, 'Pedido inválido.');
+  return { entradas: await Promise.all(l.map(async ({ codigo, centavos }) => {
+    const { http, corpo } = await mercadoPago(c, `/search?external_reference=${PREFIXO}-${codigo}-${centavos}`);
+    if (http !== 200 || !Array.isArray(corpo.results)) { console.error('Busca recusada', http); throw new Recusa(502, 'Não consegui consultar agora.'); }
+    const p = corpo.results.map(avaliar).find((x) => x && x.codigo === codigo && x.centavos === centavos); // confere de novo o que a busca trouxe
+    return { codigo, estado: p ? p.estado : 'esperando', quando: p ? p.quando : 0 };
+  })) };
 }
 
 export function assinaturaValida(cab, dataId, segredo) {
@@ -96,7 +142,7 @@ async function aviso(c, http, cab) {
   if (!/^\d{1,20}$/.test(id)) return resposta(200, { ok: true });
   const p = await consultar(c, id); // se falhar, responde erro e o Mercado Pago tenta de novo
   if (p?.estado === 'pago') {
-    console.log('Entrada paga', p.codigo);
+    console.log('Entrada paga', p.codigo); guardado.em = 0;
     // Aviso no celular da loja, sem nenhum dado do cliente. É um extra: se cair, o pagamento continua valendo.
     if (c.aviso) await fetch(c.aviso, { method: 'POST', body: `Entrada de R$ ${(p.centavos / 100).toFixed(2).replace('.', ',')} paga. Código ${p.codigo}.`, signal: AbortSignal.timeout(5000) }).catch(() => {});
   }
@@ -115,6 +161,8 @@ export async function main(evento = {}) {
     if (!d || typeof d !== 'object') return resposta(400, { erro: 'Pedido inválido.' });
     if (d.acao === 'valor') return resposta(200, { centavos: c.centavos });
     if (d.acao === 'cobrar') return resposta(200, await cobrar(c, d));
+    if (d.acao === 'reservados') return resposta(200, { reservas: await reservas(c) }); // só dia, hora e tosa: nenhum dado do cliente
+    if (d.acao === 'conferir') return resposta(200, await conferir(c, d));
     if (d.acao === 'estado') {
       const id = String(d.id || '');
       if (!/^\d{1,20}$/.test(id) || !iguais(senhaDe(c, id), d.senha || '')) return resposta(403, { erro: 'Pagamento não encontrado.' });

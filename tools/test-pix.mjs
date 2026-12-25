@@ -24,6 +24,8 @@ globalThis.fetch = async (url, o = {}) => {
     const b = JSON.parse(o.body); assert.ok(o.headers['X-Idempotency-Key']); const id = ++MP.n;
     const p = { id, status: 'pending', ...b, point_of_interaction: { transaction_data: { qr_code: `00020126COPIA${id}` } } }; MP.pagos.set(String(id), p); return json(201, p);
   }
+  if (url.includes('/search?status=approved')) { const l = [...MP.pagos.values()].filter((x) => x.status === 'approved'); const k = Number(url.match(/offset=(\d+)/)[1]); return json(200, { results: l.slice(k, k + 100) }); }
+  const busca = url.match(/\/search\?external_reference=(.+)$/); if (busca) return json(200, { results: [...MP.pagos.values()].filter((x) => x.external_reference === busca[1]) });
   const p = MP.pagos.get(url.split('/').pop()); return p ? json(200, p) : json(404, {});
 };
 const erroOriginal = console.error; const logOriginal = console.log;
@@ -59,6 +61,26 @@ await caso('estado: sem a senha certa não responde; pagamento de outro projeto 
   const r = await chamar({ acao: 'cobrar', ...DADOS });
   assert.equal((await chamar({ acao: 'estado', id: r.id, senha: 'x' })).http, 403); assert.equal((await chamar({ acao: 'estado', id: r.id })).http, 403); assert.equal((await chamar({ acao: 'estado', id: '../x', senha: r.senha })).http, 403);
   MP.pagos.get(r.id).external_reference = 'aposta-123'; assert.equal((await chamar({ acao: 'estado', id: r.id, senha: r.senha })).http, 404);
+});
+await caso('agenda pergunta pelos códigos: só o estado, sem dado do cliente, e nada além do que ela pediu', async () => {
+  const r = await chamar({ acao: 'cobrar', ...DADOS }); const pede = (codigo, centavos = 3500) => chamar({ acao: 'conferir', entradas: [{ codigo, centavos }] });
+  assert.deepEqual(await pede(r.codigo), { http: 200, entradas: [{ codigo: r.codigo, estado: 'esperando', quando: 0 }] }); const p = MP.pagos.get(r.id); p.status = 'approved'; p.date_approved = '2026-12-25T10:00:00.000-04:00';
+  assert.deepEqual(await pede(r.codigo), { http: 200, entradas: [{ codigo: r.codigo, estado: 'pago', quando: Date.UTC(2026, 11, 25, 14) }] }); assert.equal((await pede(r.codigo, 100)).entradas[0].estado, 'esperando'); // valor trocado não acha
+  p.transaction_amount = 1; assert.equal((await pede(r.codigo)).entradas[0].estado, 'conferir'); p.status = 'refunded'; assert.equal((await pede(r.codigo)).entradas[0].estado, 'devolvido');
+  for (const x of ['FAX', 'FA222222&x=1', '', null]) assert.equal((await pede(x)).http, 400); assert.equal((await pede('FA222222', 1.5)).http, 400);
+  assert.equal((await chamar({ acao: 'conferir', entradas: [] })).http, 400); assert.equal((await chamar({ acao: 'conferir', entradas: Array(11).fill({ codigo: 'FA222222', centavos: 100 }) })).http, 400);
+  MP.fora = true; assert.equal((await pede(r.codigo)).http, 502); MP.fora = false;
+});
+await caso('horário de quem pagou fica guardado: sem dado do cliente, só pagos e futuros; quem chega depois não consegue pagar', async () => {
+  MP.pagos.clear(); const dia = futuro(20); const cobra = (vagas, x = {}) => chamar({ acao: 'cobrar', ...DADOS, dia, vagas, ...x }); const v = (hora, tosa = false) => ({ hora, tosa });
+  const lista = async (id) => { await avisar(id); return (await chamar({ acao: 'reservados' })).reservas; };
+  const a = await cobra([v('14:00', true), v('14:30')]); assert.equal(a.http, 200); assert.equal((await lista(a.id)).length, 0); // só gerou o Pix: não guarda
+  const outra = await cobra([v('14:00', true)]); assert.equal(outra.http, 200); // os dois com o Pix aberto ao mesmo tempo
+  MP.pagos.get(a.id).status = 'approved'; const l = await lista(a.id); assert.equal(l.length, 1); assert.deepEqual([l[0].dia, l[0].vagas], [dia, [v('14:00', true), v('14:30')]]); assert.ok(!/Ana|Thor|8888|FA[A-Z2-9]{6}/.test(JSON.stringify(l)));
+  assert.equal((await cobra([v('14:15', true)])).http, 409); assert.equal((await cobra([v('14:00')])).http, 200); assert.equal((await cobra([v('14:00'), v('14:00')])).http, 409); assert.equal((await cobra([v('14:00', true)], { dia: futuro(21) })).http, 200);
+  MP.pagos.get(outra.id).status = 'approved'; assert.equal((await lista(outra.id)).length, 2); // os dois pagaram: os dois aparecem e a agenda decide pela ordem
+  MP.pagos.get(a.id).status = 'refunded'; assert.equal((await lista(outra.id)).length, 1); MP.pagos.get(outra.id).metadata.dia = '2020-01-01'; assert.equal((await lista(outra.id)).length, 0);
+  for (const x of [[], [{}], [v('99:00')], Array(7).fill(v('14:00')), 'x']) assert.equal((await cobra(x)).http, 400); MP.pagos.clear();
 });
 await caso('aviso: só com assinatura válida, só avisa a loja se o Mercado Pago confirmar, sem dado do cliente', async () => {
   const r = await chamar({ acao: 'cobrar', ...DADOS }); MP.avisos = [];
@@ -134,7 +156,7 @@ const zap = (p) => p.$eval('#btn-zap', (a) => decodeURIComponent(a.href));
 
 await caso('agendamento: paga a entrada sem digitar nada; os dados vêm da ficha e a tela confirma sozinha', async () => {
   const p = await ateEntrada(S); await texto(p, 'É opcional'); assert.ok(await p.$eval('#ped-sem', (e) => e.getBoundingClientRect().bottom < 760), 'as duas opções cabem na tela'); await texto(p, 'R$\u00a035,00'); await foto(p, '1-escolha'); await semSobra(p); LOJA.length = 0;
-  await toca(p, 'Pagar entrada'); await texto(p, 'Esperando o pagamento'); const m = ultimo(); assert.equal(m.transaction_amount, 35); assert.deepEqual({ ...m.metadata, codigo: '' }, { codigo: '', tutor: 'Ana', telefone: '31988887777', pet: 'Thor', dia: DIA, hora: '15:00' });
+  await toca(p, 'Pagar entrada'); await texto(p, 'Esperando o pagamento'); const m = ultimo(); assert.equal(m.transaction_amount, 35); assert.deepEqual({ ...m.metadata, codigo: '' }, { codigo: '', tutor: 'Ana', telefone: '31988887777', pet: 'Thor', dia: DIA, hora: '15:00', vagas: '15:00' });
   assert.equal(await p.$$eval('.wz-tela:last-child input', (l) => l.length), 0); assert.deepEqual((await pedidos(p)).map((x) => [x.pix, x.codigo]), [[3500, m.metadata.codigo]]); await foto(p, '2-pagar'); await semSobra(p);
   const n = MP.pagos.size; await p.reload(); await texto(p, 'Esperando o pagamento'); assert.equal(MP.pagos.size, n); // recarregar não gera outro
   m.status = 'approved'; await naTela(p, 'final'); await texto(p, 'Entrada de R$\u00a035,00 paga'); await foto(p, '3-final-pago'); assert.match(await zap(p), /código FA\w+ • paga/); await semSobra(p);

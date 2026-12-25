@@ -34,10 +34,18 @@ function telaResumo(d, centavos) {
   bt.addEventListener('click', async () => {
     if (bt.disabled) return; bt.disabled = true; bt.textContent = 'Gerando…'; erro.hidden = true;
     try { const p = { ...await cobrar(d), dados: d }; guardar(p); telaPix(p); }
-    catch (e) { bt.disabled = false; bt.textContent = 'Gerar o Pix'; erro.textContent = `${e.message} Tente de novo ou chame a loja no WhatsApp.`; erro.hidden = false; }
+    catch (e) { bt.disabled = false; bt.textContent = 'Gerar o Pix'; erro.textContent = e.http === 409 ? 'Outra pessoa já garantiu este horário pagando a entrada. Fale com a loja para combinar outro.' : `${e.message} Tente de novo ou chame a loja no WhatsApp.`; erro.hidden = false; }
   });
 }
+async function ligarNaAgenda(p) { // para a loja ver a entrada no horário certo
+  if (p.ligado || !p.dados.pedido || !(window.CONFIG.agendaLoja || {}).ativo) return;
+  try {
+    await (await import('./pedido-loja.mjs')).ligarEntrada({ pedido: p.dados.pedido, dia: p.dados.dia, pix: p.centavos, codigo: p.codigo });
+    p.ligado = true; const g = ler(); if (g && g.id === p.id) guardar({ ...g, ligado: true });
+  } catch { /* tenta de novo quando a pessoa voltar; o código também vai no WhatsApp */ }
+}
 function telaPix(p) {
+  ligarNaAgenda(p);
   mostrar(`<h1>Agora é só pagar</h1>${htmlPix(p)}${resumo(p.dados, p)}`);
   vigiar(alvo, p, (estado) => {
     if (estado === 'pago') { FA.agenda.marcarEntrada(p.dados.agenda, { codigo: p.codigo, centavos: p.centavos }); guardar({ ...p, pago: true }); FA.vibrar([40, 60, 40]); FA.confete(); telaPago(p); }
@@ -63,10 +71,10 @@ function telaConferir(p, estado) {
 async function iniciar() {
   await FA.config(); if (!(window.CONFIG.pixSite || {}).api) return telaFora();
   const a = FA.agenda.proximo(); const p = ler();
-  if (p && p.id && p.dados && p.dados.dia >= FA.ymd(new Date()) && (!a || a.id === p.dados.agenda)) return p.pago ? telaPago(p) : telaPix(p);
+  if (p && p.id && p.dados && p.dados.dia >= FA.ymd(new Date()) && (!a || a.id === p.dados.agenda)) { if (p.pago) { ligarNaAgenda(p); return telaPago(p); } return telaPix(p); }
   guardar(null);
   const t = FA.perfil.obter().tutor; if (!a || !t) return telaSemHorario();
-  const d = { agenda: a.id, nome: t.nome, tel: t.tel, pet: (a.pets || []).join(' e ').slice(0, 40), dia: a.dia, hora: a.hora };
+  const d = { agenda: a.id, pedido: a.pedido || '', nome: t.nome, tel: t.tel, pet: (a.pets || []).join(' e ').slice(0, 40), dia: a.dia, hora: a.hora, ...(a.vagas && a.vagas.length ? { vagas: a.vagas } : {}) };
   if (a.entrada) return telaPago({ ...a.entrada, dados: d }); // já pagou no fim do agendamento
   if (a.semEntrada) return telaSemHorario(); // só unha: não tem entrada
   try { return telaResumo(d, await valor()); } catch { return telaFora(); }

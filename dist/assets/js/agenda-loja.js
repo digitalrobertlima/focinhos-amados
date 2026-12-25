@@ -57,6 +57,56 @@ function mudar(i, novo) {
   const antes = i.dia; A.itens[i.id] = { ...i, ...novo, mudou: Math.max(Date.now(), i.mudou + 1) };
   sujar(antes, A.itens[i.id].dia); salvar(); desenhar(); sincronizarLogo();
 }
+const trocar = (i, novo) => { A.itens[i.id] = { ...i, ...novo, mudou: Math.max(Date.now(), i.mudou + 1) }; sujar(i.dia); };
+/* Entrada paga pelo Mercado Pago: a agenda pergunta pelos códigos que tem e marca sozinha. O que a dona marcar com o dedo (mao) vale mais. */
+const comMP = () => { const api = (window.CONFIG.pixSite || {}).api; return !!api && api !== 'simulado'; };
+const doMP = (i) => comMP() && !!i.pix && /^FA[A-Z2-9]{6}$/.test(i.codigo || '');
+const vistos = new Map(); // já pagos: olha de novo a cada 30 minutos, para o caso de devolução
+async function conferirEntradas() {
+  if (!comMP()) return;
+  const quais = lista().filter((i) => doMP(i) && !i.mao && i.dia >= hoje() && !['vencido', 'devolvido'].includes(i.mp) && !(i.mp === 'pago' && Date.now() - (vistos.get(i.id) || 0) < 18e5));
+  if (!quais.length) return;
+  try {
+    const { chamar } = await import('./pix-cobranca.mjs');
+    for (let k = 0; k < quais.length; k += 10) {
+      const lote = quais.slice(k, k + 10);
+      const r = await Promise.race([chamar('conferir', { entradas: lote.map((i) => ({ codigo: i.codigo, centavos: i.pix })) }), new Promise((_, nao) => { setTimeout(() => nao(new Error('demorou')), 8000); })]);
+      lote.forEach((x, n) => { const i = A.itens[x.id]; const e = r.entradas[n]; if (i && !i.mao && e && e.codigo === i.codigo) marcarEntrada(i, e.estado, Number(e.quando) || 0); });
+    }
+  } catch { /* sem o serviço, a dona marca à mão; tenta de novo na próxima vez */ }
+}
+/* Quem pagou tem prioridade: o horário fica guardado (todos os pets do pedido) até a dona mudar ou cancelar. */
+function reservar(i, sim) {
+  const pedido = i.id.replace(/-\d$/, '');
+  lista().filter((x) => x.id.replace(/-\d$/, '') === pedido && x.estado === 'pedido').forEach((x) => { if (sim && !x.segura) trocar(x, { segura: 1, segPago: 1 }); else if (!sim && x.segPago) trocar(x, { segura: 0, segPago: 0 }); });
+}
+/* Mais gente do que cabe no horário: quem pagou primeiro fica; os outros recebem um alerta para a dona combinar. */
+function apertado(i) {
+  if (i.estado !== 'pedido' || i.tipo === 'unha' || i.dia < hoje()) return '';
+  const depois = (x) => !!i.entrada && x.estado === 'pedido' && !!x.entrada && ((x.pagoEm || 0) - (i.pagoEm || 0) || (x.id > i.id ? 1 : -1)) > 0;
+  const la = lista().filter((x) => x.id !== i.id && x.dia === i.dia && N.ocupa(x) && (!x.hora || N.faixa(x.hora) === N.faixa(i.hora)) && !depois(x));
+  const ja = { caes: la.reduce((n, x) => n + (x.tipo === 'fechado' ? 99 : 1), 0), tosas: la.filter((x) => x.tipo === 'tosa').length };
+  if (N.cabe(ja, { caes: 1, tosas: i.tipo === 'tosa' ? 1 : 0 }, ag())) return '';
+  return i.entrada ? 'Pagou, mas o horário já estava cheio: combine outro ou devolva' : 'Horário cheio: combine outro';
+}
+function marcarEntrada(i, estado, quando) {
+  if (estado === 'pago') {
+    vistos.set(i.id, Date.now()); if (i.mp === 'pago') return;
+    trocar(i, { mp: 'pago', entrada: i.pix, pagoEm: quando }); reservar(i, true);
+    let novo = i; for (let n = 0; n < 5 && novo && novo.trocado; n++) novo = A.itens[novo.trocado]; // pagou o Pix do pedido antigo, depois de trocar o horário
+    if (novo && novo !== i && !novo.mao && !novo.codigo) { trocar(novo, { pix: i.pix, codigo: i.codigo, mp: 'pago', entrada: i.pix, pagoEm: quando }); reservar(novo, true); }
+  } else if (estado === 'devolvido') { trocar(i, { mp: 'devolvido', entrada: 0 }); reservar(i, false); }
+  else if (['vencido', 'conferir'].includes(estado) && i.mp !== estado) trocar(i, { mp: estado, entrada: 0 });
+}
+function marcaSinal(i) {
+  const canc = i.estado === 'cancelado'; const m = (t, espera) => `<span class="ag-marca${espera ? ' espera' : ''}">${t}</span>`;
+  if (i.entrada) return m(`Sinal pago: ${reais(i.entrada)}${i.mp === 'pago' && !i.mao ? ' · Mercado Pago ✓' : ''}`);
+  if (!i.pix || i.mao && doMP(i)) return '';
+  if (i.mp === 'devolvido') return m(`Sinal devolvido: ${reais(i.pix)}`, true);
+  if (canc) return '';
+  if (!doMP(i)) return m(`Conferir Pix no banco: ${reais(i.pix)} · ${esc(i.codigo)}`, true);
+  return i.mp === 'vencido' ? '' : m(i.mp === 'conferir' ? `Conferir no Mercado Pago: ${esc(i.codigo)}` : `Pix ainda não pago: ${reais(i.pix)}`, true);
+}
 const valido = (i) => i && typeof i.id === 'string' && N.DIA.test(i.dia) && typeof i.hora === 'string' && Object.hasOwn(NOMES, i.tipo) && Number(i.mudou) > 0;
 /* Junta o que veio dos servidores com o que está aqui. Vale a mudança mais nova de cada item (serve para dois celulares). */
 async function juntar(eventos) {
@@ -76,14 +126,19 @@ async function juntar(eventos) {
     }
   }
   let novos = 0;
-  const envelopes = eventos.filter((x) => x.kind === 1059).map((e) => N.abrirEnvelope(e, sk)).filter(Boolean).sort((a, b) => a.itens[0].criado - b.itens[0].criado);
+  const abertos = eventos.filter((x) => x.kind === 1059).map((e) => N.abrirEnvelope(e, sk)).filter(Boolean);
+  const envelopes = abertos.filter((p) => !p.entradaDe).sort((a, b) => a.itens[0].criado - b.itens[0].criado);
   for (const p of envelopes) {
     if (novos > 200 || p.itens[0].dia < hoje() || A.itens[p.itens[0].id]) continue;
     for (const i of p.itens) { A.itens[i.id] = i; sujar(i.dia); novos++; }
   }
   for (const p of envelopes) for (const antigo of p.substitui) { // o cliente voltou e trocou o horário antes de terminar
     if (p.itens[0].id.startsWith(antigo)) continue;
-    lista().filter((i) => i.id.startsWith(`${antigo}-`) && i.estado === 'pedido' && !i.bp && !i.segura && i.criado <= p.itens[0].criado).forEach((i) => { A.itens[i.id] = { ...i, estado: 'cancelado', mudou: i.mudou + 1 }; sujar(i.dia); });
+    lista().filter((i) => i.id.startsWith(`${antigo}-`) && i.estado === 'pedido' && !i.bp && !i.segura && i.criado <= p.itens[0].criado).forEach((i) => { A.itens[i.id] = { ...i, estado: 'cancelado', trocado: p.itens[0].id, mudou: i.mudou + 1 }; sujar(i.dia); });
+  }
+  for (const p of abertos.filter((x) => x.entradaDe).sort((a, b) => a.criado - b.criado)) { // pagou a entrada depois, em /pix
+    const i = A.itens[`${p.entradaDe}-0`]; if (!i || i.mao || i.entrada || i.codigo === p.codigo || p.criado <= (i.codigoEm || 0)) continue;
+    trocar(i, { pix: p.pix, codigo: p.codigo, codigoEm: p.criado, mp: '' });
   }
   return { la, novos };
 }
@@ -138,7 +193,7 @@ function sincronizar() {
     const desde = A.ultima ? Math.floor(A.ultima / 1000) - 3 * 86400 : Math.floor(Date.now() / 1000) - 60 * 86400; // a hora dos envelopes é disfarçada em até 2 dias
     const { eventos, responderam } = await buscar(relays, [{ kinds: [1059], '#p': [pub], since: desde, limit: 500 }, { kinds: [N.KIND_DOC], authors: [pub], limit: 500 }], { sk });
     if (!responderam) { situacao(false); return; }
-    const inicio = Date.now(); const { la, novos } = await juntar(eventos);
+    const inicio = Date.now(); const { la, novos } = await juntar(eventos); await conferirEntradas();
     // Conserto automático: se os servidores perderam algum dia, ele é mandado de novo. Uma vez por semana, manda tudo.
     const semana = Date.now() - A.completa > 7 * DIA_MS; if (semana) A.completa = Date.now();
     lista().forEach((i) => { if (i.dia >= hoje() && (semana || !(la.get(i.id) >= i.mudou))) sujar(i.dia); });
@@ -151,9 +206,9 @@ function sincronizar() {
       if (n < minimo) { ok = false; break; }
       if (JSON.stringify(lista().filter((i) => i.dia === d)) === versao) A.sujos = A.sujos.filter((x) => x !== d);
     }
-    const busy = N.ocupacao(lista(), hoje(), ag().arrivalTimes || []); const texto = JSON.stringify(busy);
+    const busy = N.ocupacao(lista(), hoje(), ag().arrivalTimes || []); const feitos = await Promise.all(lista().filter((i) => i.dia >= hoje() && i.codigo && (i.mp === 'pago' || i.mao)).slice(0, 500).map((i) => N.resumo(i.codigo))); const texto = JSON.stringify([busy, feitos]);
     if (ok && (texto !== A.vagas || Date.now() / 1000 - A.vagasEm > 86400)) {
-      const em = agora(); if (await publicar(relays, N.docVagas(sk, busy, em), { sk }) >= minimo) { A.vagas = texto; A.vagasEm = em; } else ok = false;
+      const em = agora(); if (await publicar(relays, N.docVagas(sk, busy, em, feitos), { sk }) >= minimo) { A.vagas = texto; A.vagasEm = em; } else ok = false;
     }
     await salvar(); situacao(ok, responderam); if (novos) FA.vibrar([80, 60, 80]);
   })().catch((e) => { console.error(e); situacao(false); }).finally(() => { rodando = null; if (denovo) { denovo = false; sincronizarLogo(); } });
@@ -194,8 +249,8 @@ function cartao(i, falta) {
     ${falta ? `<p class="muted">${esc(FA.dataLonga(i.dia))}</p>` : ''}
     <h3><b>${esc(i.hora)}</b> ${esc(i.pet || 'Pet')}</h3>
     <p>${NOMES[i.tipo]}${i.tutor ? ` · ${esc(i.tutor)}` : ''}${i.taxi ? ' · Táxi Dog' : ''}</p>
-    ${i.entrada ? `<span class="ag-marca">Sinal pago: ${reais(i.entrada)}</span>` : i.pix && !canc ? `<span class="ag-marca espera">Conferir Pix no banco: ${reais(i.pix)} · ${esc(i.codigo)}</span>` : ''}
-    ${canc ? '<span class="ag-marca espera">Cancelado</span>' : i.estado === 'pedido' ? '<span class="ag-marca espera">A confirmar</span>' : ''}
+    ${marcaSinal(i)}
+    ${canc ? '<span class="ag-marca espera">Cancelado</span>' : i.estado === 'pedido' ? (apertado(i) ? `<span class="ag-marca alerta">${apertado(i)}</span>` : `<span class="ag-marca espera">${i.segPago ? 'Horário guardado, falta confirmar' : 'A confirmar'}</span>`) : ''}
     ${!canc && i.bp ? '<span class="ag-marca">No Bem Prático ✓</span>' : ''}
     ${canc ? '' : `<div class="ag-acoes">
       ${f ? `<a class="btn btn-zap" href="${esc(linkCliente(i, `É sobre ${doQue(i)}, ${quando(i.dia, i.hora)}.`))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
@@ -213,7 +268,7 @@ function cartao(i, falta) {
 function linha(i) {
   const est = i.estado === 'cancelado' ? 'cancelado' : i.estado === 'pedido' ? 'espera' : i.bp ? 'ok' : 'falta';
   const quem = i.tipo === 'fechado' ? 'Fechado' : i.tutor ? `${i.tutor} (${i.pet})` : i.pet;
-  const extra = [{ cancelado: 'Cancelado', espera: 'A confirmar', falta: 'Falta passar', ok: '' }[est], i.entrada ? 'sinal pago' : i.pix && est !== 'cancelado' ? 'conferir Pix' : ''].filter(Boolean).join(' · ');
+  const extra = [{ cancelado: 'Cancelado', espera: 'A confirmar', falta: 'Falta passar', ok: '' }[est], i.entrada ? 'sinal pago' : i.pix && est !== 'cancelado' && (!doMP(i) || i.mp === 'conferir') ? 'conferir Pix' : ''].filter(Boolean).join(' · ');
   return `<details class="ag-linha ${est}"><summary>
     <span class="h"><b>${esc(i.hora || 'Dia todo')}</b>${i.fim ? `<small>${esc(i.fim)}</small>` : ''}</span>
     <span class="q"><b>${esc(quem)}</b>${extra ? `<small>${extra}</small>` : ''}</span>
@@ -221,7 +276,7 @@ function linha(i) {
     ${cartao(i, false)}</details>`;
 }
 const ficha = (i) => [`Pet: ${i.pet}`, `Serviço: ${NOMES[i.tipo]}`, `Dia: ${i.dia.split('-').reverse().join('/')} às ${i.hora}${i.fim ? ` até ${i.fim}` : ''}`, i.taxi && 'Transporte: Táxi Dog', i.tutor && `Tutor: ${i.tutor}`, i.tel && `Telefone: ${i.tel}`,
-  i.entrada && `Sinal pago: ${reais(i.entrada)} (descontar do valor final)`, i.pix && !i.entrada && `Pix a conferir: ${reais(i.pix)}, código ${i.codigo}`, i.texto && `\n${i.texto}`].filter(Boolean).join('\n');
+  i.entrada && `Sinal pago: ${reais(i.entrada)} (descontar do valor final)`, i.pix && !i.entrada && (!doMP(i) || i.mp === 'conferir') && `Pix a conferir: ${reais(i.pix)}, código ${i.codigo}`, i.texto && `\n${i.texto}`].filter(Boolean).join('\n');
 const ocupada = () => document.querySelector('.ag-mudar:not([hidden]), .ag-linha[open], .ag-item details[open]:not(.ag-linha details), #tudo > details[open]');
 function desenhar(sempre = true) {
   if (!sempre && ocupada()) return;
@@ -251,12 +306,12 @@ async function agir(b) {
     const t = prompt(`Quanto ${i.tutor ? i.tutor.split(' ')[0] : 'o cliente'} pagou de sinal, em reais?\n\nConfira antes no banco ou no Mercado Pago. Não confie em comprovante enviado pelo cliente.`, (padrao / 100).toFixed(2).replace('.', ','));
     if (t === null) return; const n = Math.round(Number(t.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) * 100);
     if (!(n > 0 && n <= 200000)) { avisar('Não entendi o valor do sinal. Digite só o número, como 35,00.'); return; }
-    mudar(i, { entrada: n });
+    reservar(i, true); mudar(A.itens[i.id], { entrada: n, mao: 1, pagoEm: i.pagoEm || Date.now() });
   }
-  if (acao === 'semSinal' && i.entrada && confirm(`Tirar o sinal de ${reais(i.entrada)} deste agendamento?`)) mudar(i, { entrada: 0 });
+  if (acao === 'semSinal' && i.entrada && confirm(`Tirar o sinal de ${reais(i.entrada)} deste agendamento?`)) { reservar(i, false); mudar(A.itens[i.id], { entrada: 0, mao: 1, pagoEm: 0 }); }
   if (acao === 'cancelar') {
     if (i.tipo === 'fechado') { mudar(i, { estado: 'cancelado' }); return; }
-    if (!confirm(`Cancelar ${i.pet} às ${i.hora}?${i.entrada ? '\n\nA entrada não é devolvida sozinha: faça a devolução no aplicativo do banco.' : ''}`)) return;
+    if (!confirm(`Cancelar ${i.pet} às ${i.hora}?${i.entrada ? `\n\nA entrada não é devolvida sozinha: faça a devolução no aplicativo ${doMP(i) && !i.mao ? 'do Mercado Pago' : 'do banco'}.` : ''}`)) return;
     mudar(i, { estado: 'cancelado' }); oferecerAviso(i, `${i.pet} foi cancelado.`, `Não vamos conseguir atender ${doQue(i)}, ${quando(i.dia, i.hora)}. Quer escolher outro horário?`);
   }
 }

@@ -19,6 +19,7 @@ export async function chamar(acao, dados = {}) {
   return j;
 }
 export const valor = async () => (await chamar('valor')).centavos;
+export const reservados = async () => (await chamar('reservados')).reservas;
 export const cobrar = (d) => chamar('cobrar', { ...d, nome: String(d.nome).trim().slice(0, 60), pet: String(d.pet).trim().slice(0, 40), tel: String(d.tel || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '') });
 export async function estadoDe(p) {
   try { return (await chamar('estado', { id: p.id, senha: p.senha })).estado; } catch (e) { if (e.http === 403 || e.http === 404) return 'conferir'; throw e; }

@@ -27,7 +27,8 @@ const [acao, ...args] = process.argv.slice(2);
   texto = texto.replace(bloco, () => `  "agendaLoja": ${JSON.stringify(c, null, 2).replace(/\n/g, '\n  ')},\n`); JSON.parse(texto);
   fs.writeFileSync(arq('config.json'), texto);
   // O navegador só deixa cada página falar com os endereços liberados nela. A agenda da dona fica sempre liberada.
-  for (const [pag, liberar] of [['agenda.html', [...c.relays, ...(c.reservas || [])]], ['agendar.html', c.ativo ? [...c.relays, ...(c.aviso ? [new URL(c.aviso).origin] : [])] : []]]) {
+  for (const [pag, liberar] of [['agenda.html', [...c.relays, ...(c.reservas || [])]], ['agendar.html', c.ativo ? [...c.relays, ...(c.aviso ? [new URL(c.aviso).origin] : [])] : []], ['pix/index.html', c.ativo ? c.relays : []]]) {
+    if (!fs.existsSync(arq(pag))) continue;
     let h = fs.readFileSync(arq(pag), 'utf8');
     h = h.replace(/connect-src 'self'[^;]*/, (x) => ["connect-src 'self'", ...liberar, ...x.split(' ').slice(2).filter((u) => !/^wss?:|ntfy\.sh/.test(u))].join(' '));
     fs.writeFileSync(arq(pag), h);

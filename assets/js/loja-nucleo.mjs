@@ -32,10 +32,20 @@ export function ocupacao(itens, hoje, horarios) {
   }
   return uso;
 }
-export const docVagas = (sk, busy, em) => finalizeEvent({ kind: KIND_DOC, created_at: em, tags: [['d', D_VAGAS]], content: JSON.stringify({ v: 1, busy }) }, sk);
-export function lerVagas(eventos, pub) {
+/* Pedaço embaralhado do código do Pix: serve para dizer "este eu já marquei" sem mostrar o código. */
+export const resumo = async (codigo) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codigo))).slice(0, 10);
+/* feitos: entradas pagas que a dona já tem na agenda. Para essas vale o que ela decidiu, mesmo que tenha mudado o horário. */
+export const docVagas = (sk, busy, em, feitos = []) => finalizeEvent({ kind: KIND_DOC, created_at: em, tags: [['d', D_VAGAS]], content: JSON.stringify({ v: 1, busy, feitos }) }, sk);
+export function lerVagas(eventos, pub) { return lerDocVagas(eventos, pub).busy; }
+export function lerDocVagas(eventos, pub) {
   const e = eventos.filter((x) => x.kind === KIND_DOC && x.pubkey === pub && x.tags.some((t) => t[0] === 'd' && t[1] === D_VAGAS)).sort((a, b) => b.created_at - a.created_at)[0];
-  try { const b = JSON.parse(e.content).busy; return b && typeof b === 'object' ? b : {}; } catch { return {}; }
+  try { const { busy, feitos } = JSON.parse(e.content); return { busy: busy && typeof busy === 'object' ? busy : {}, feitos: Array.isArray(feitos) ? feitos : [] }; } catch { return { busy: {}, feitos: [] }; }
+}
+/* Junta à agenda da loja os horários de quem pagou e ela ainda não viu: ninguém precisa abrir a agenda para o horário ficar guardado. */
+export function somarReservas({ busy, feitos }, reservas) {
+  const b = structuredClone(busy);
+  for (const r of reservas) if (!feitos.includes(r.h)) for (const v of r.vagas) { const o = (b[r.dia] ||= {})[faixa(v.hora)] ||= { caes: 0, tosas: 0 }; o.caes += 1; if (v.tosa) o.tosas += 1; }
+  return b;
 }
 
 /* ---------- Pedido: criptografado no aparelho do cliente, só a loja abre (NIP-17/44/59) ---------- */
@@ -65,8 +75,13 @@ export function abrirEnvelope(ev, sk) {
     const m = JSON.parse(nip44.decrypt(selo.content, nip44.utils.getConversationKey(sk, selo.pubkey)));
     if (m.kind !== 14 || m.pubkey !== selo.pubkey) return null;
     const p = JSON.parse(m.tags.find((t) => t[0] === 'focinhos')[1]);
+    const quando = Math.min(Date.now(), (Number(m.created_at) || 0) * 1000);
+    if (p.entradaDe !== undefined) { // pagou a entrada depois: só liga o código do Pix ao pedido que já chegou
+      if (!UUID.test(p.entradaDe) || !Number.isInteger(p.pix) || p.pix < 1 || p.pix > 100000 || !/^FA[A-Z2-9]{6}$/.test(p.codigo)) return null;
+      return { entradaDe: p.entradaDe, pix: p.pix, codigo: p.codigo, criado: quando, substitui: [], itens: [] };
+    }
     if (!UUID.test(p.id) || !DIA.test(p.dia) || Number.isNaN(Date.parse(p.dia)) || !Array.isArray(p.vagas) || !p.vagas.length || p.vagas.length > 6 || p.vagas.some((v) => !v || !HORA.test(v.hora))) return null;
-    const pix = Number.isInteger(p.pix) && p.pix > 0 && p.pix <= 100000 ? p.pix : 0; const criado = Math.min(Date.now(), (Number(m.created_at) || 0) * 1000);
+    const pix = Number.isInteger(p.pix) && p.pix > 0 && p.pix <= 100000 ? p.pix : 0; const criado = quando;
     return {
       substitui: (Array.isArray(p.substitui) ? p.substitui : []).filter((x) => UUID.test(x)).slice(0, 5),
       itens: p.vagas.map((v, k) => ({

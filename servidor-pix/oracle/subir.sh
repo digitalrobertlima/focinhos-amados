@@ -32,6 +32,10 @@ docker compose up -d --build || parar "o Docker não conseguiu montar. Mande um 
 echo "Esperando o cadeado (HTTPS)..."
 for _ in $(seq 1 20); do
   if curl -fsS --max-time 5 -o /dev/null "https://$endereco/agendar.html" 2>/dev/null; then
+    if grep -q '^PIX_LIGADO=sim' .env; then
+      lista=$(curl -fsS --max-time 30 -H 'Content-Type: application/json' -d '{"acao":"reservados"}' "https://$endereco/api/pix/loja" 2>/dev/null || true)
+      if [[ "$lista" == '{"reservas":'* ]]; then echo; echo "Horários guardados por quem já pagou: $(grep -o '"dia"' <<<"$lista" | wc -l)"; else echo; echo "ATENÇÃO: não consegui ler os pagamentos no Mercado Pago. Mande um print."; fi
+    fi
     echo; echo "PRONTO! Abra: https://$endereco/agendar.html"; exit 0
   fi
   sleep 3

@@ -87,4 +87,12 @@ Para atualizar: `git -C ~/focinhos-teste pull` e o segundo comando de novo. No f
 - **25/12/2026:** branch `pix-mercado-pago`, a partir da `proposta-pix-sinal`. Serviço e página prontos, desligados. A primeira ideia de hospedagem era a DigitalOcean Functions.
 - **25/12/2026, depois do primeiro teste do Robert:** sem formulário em `/pix`, porque os dados vêm do agendamento; entrada de R$ 35, opcional; teste na Oracle que ele já tem, já que o Bet do Bairro foi só estudo.
 - **25/12/2026, 13h42:** primeiro Pix de verdade, de R$ 1, pago pelo Robert no site de teste. A tela confirmou sozinha. O painel do Mercado Pago mostra um aviso entregue ao servidor, com assinatura aceita (HTTP 200). O painel não diz se esse aviso é o da criação ou o do pagamento: falta conferir com a tela fechada.
+- **25/12/2026:** segundo Pix de R$ 1, no mesmo celular. O servidor registrou "Entrada paga" pelo aviso do Mercado Pago. Caiu R$ 0,99 de cada um. O registro da máquina recomeça a cada atualização, mas nenhum pagamento se perde: quem guarda é o Mercado Pago.
+- **25/12/2026, pedido do Robert:** quem paga tem prioridade, sem ninguém marcar à mão. Como ficou:
+  - A agenda pergunta ao serviço pelos códigos que tem e marca pago, vencido ou devolvido. O que a dona marcar com o dedo vale mais.
+  - Pagou, o horário fica guardado. O site esconde o horário cheio **mesmo com a agenda da dona fechada**, porque lê os pagos direto do serviço (só dia, hora e tosa, sem dado do cliente).
+  - Só pagamento guarda horário; Pix gerado e não pago, não. Antes de gerar o Pix, o site confere de novo se ainda cabe.
+  - Dois pagaram juntos o último lugar: vale quem pagou primeiro. O outro aparece em vermelho, para combinar outro horário ou devolver. A devolução é sempre manual.
+  - Paga depois, em `/pix`, também marca o horário certo na agenda.
+  - Falta conferir na conta real a busca do Mercado Pago (`/v1/payments/search`): aqui ela só rodou simulada. O `subir.sh` mostra quantos horários pagos encontrou.
 - A versão 0.5 só é montada depois que tudo acima estiver testado.

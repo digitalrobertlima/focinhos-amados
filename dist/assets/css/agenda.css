@@ -11,6 +11,7 @@
 .ag-item h3 b{ color: var(--verde-escuro); }
 .ag-item.cancelado{ opacity: .55; }
 .ag-marca{ display: inline-block; margin: 6px 6px 0 0; padding: 4px 10px; border-radius: 999px; font-size: .85rem; font-weight: 800; background: var(--menta-2); color: var(--verde-noite); }
+.ag-marca.alerta{ background: #ffe1da; color: #7a1f00; }
 .ag-marca.espera{ background: #fff0c2; color: #5a3f00; }
 .ag-acoes{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .ag-acoes .btn{ flex: 1 1 130px; min-height: 52px; padding: 10px 12px; font-size: 1rem; }

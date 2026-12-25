@@ -622,7 +622,9 @@
   const comMP = () => !!((window.CONFIG && window.CONFIG.pixSite) || {}).api;
   const modMP = () => import('./pix-cobranca.mjs');
   const itensDoPedido = () => { const pl = planoAtual(); return S.pets.map((p, i) => ({ hora: pl[i], tosa: temTosa(p), pet: p.nome.trim(), unha: soUnha(p) })); };
+  const vagasPagas = () => itensDoPedido().filter((v) => !v.unha).map(({ hora, tosa }) => ({ hora, tosa }));
   async function carregarVagas() {
+    if (S.pedido) return; // o pedido já foi: o próprio horário, já guardado, não pode parecer ocupado
     try { window.CONFIG.booking.busy = await (await modLoja()).vagas(); } catch (_) { /* sem isso, a dona resolve na confirmação */ }
   }
   const avisoEntrada = (valor) => `<div class="entrada-aviso"><strong>${valor} é só a entrada, não é o preço do serviço.</strong><span>Ela é descontada do valor final.</span></div>`;
@@ -656,14 +658,20 @@
           S.enviados = [...(S.enviados || []), novo.id].slice(-5); S.pedido = novo; salvarRascunho();
         };
         const falhou = () => { opcoes.hidden = false; area.innerHTML = '<p class="vazio">Não consegui enviar agora. Tente de novo ou toque em “Pedir sem entrada”.</p>'; };
+        const encheu = () => {
+          area.innerHTML = '<p class="vazio">Outra pessoa acabou de garantir este horário. Nada foi cobrado.</p><p><button type="button" class="btn btn-principal btn-largo" id="ped-hora">Escolher outro horário</button></p>';
+          area.querySelector('#ped-hora').addEventListener('click', () => { S.hora = ''; editando = true; ir({ id: horariosDo(S.dia).length ? 'hora' : 'dia', i: 0 }, 'tras'); });
+        };
         const pagarMP = async () => {
           opcoes.hidden = true; area.innerHTML = '<p class="wz-dica">Preparando o Pix…</p>';
           let mp; let M;
+          if (!S.pedido) { await carregarVagas(); if (!aqui()) return; if (!horariosDo(S.dia).includes(S.hora)) { encheu(); return; } }
           try {
             M = await modMP();
-            if (!S.pedido) mp = await M.cobrar({ nome: S.tutor.nome, tel: S.tutor.tel, pet: S.pets.map((p) => p.nome.trim()).join(' e '), dia: S.dia, hora: planoAtual()[0] });
-          } catch (_) {
+            if (!S.pedido) mp = await M.cobrar({ nome: S.tutor.nome, tel: S.tutor.tel, pet: S.pets.map((p) => p.nome.trim()).join(' e '), dia: S.dia, hora: planoAtual()[0], vagas: vagasPagas() });
+          } catch (e) {
             if (!aqui()) return;
+            if (e.http === 409) { encheu(); return; }
             if (temChave) pagar(); else { opcoes.hidden = false; area.innerHTML = '<p class="vazio">O Pix está fora do ar agora. Sem problema: a entrada é opcional. Toque em “Pedir sem entrada”.</p>'; }
             return;
           }
@@ -747,7 +755,7 @@
         <div class="palco" aria-hidden="true"><div class="objeto cachorro">${D(fig)}</div></div>
         <h1 class="wz-pergunta" tabindex="-1">${naAgenda ? 'Pedido enviado!' : 'Agora é só confirmar no WhatsApp!'}</h1>
         <span class="quando">${quem} · ${esc(FA.dataLonga(S.dia))} · ${esc(textoHora())}</span>
-        ${pago ? `<p class="pix" id="pedido-pago"><strong>${pago.pago ? `Entrada de ${reais(pago.pix)} paga ✓` : `Entrada de ${reais(pago.pix)} • você tem prioridade`}</strong><span class="pequeno">${pago.pago ? 'Pagamento confirmado. Você tem prioridade, e a loja confirma o horário com você.' : 'A loja confere o Pix e a agenda e confirma com você.'} A entrada será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
+        ${pago ? `<p class="pix" id="pedido-pago"><strong>${pago.pago ? `Entrada de ${reais(pago.pix)} paga ✓` : `Entrada de ${reais(pago.pix)} • você tem prioridade`}</strong><span class="pequeno">${pago.pago ? `Pagamento confirmado. Este horário fica guardado para você, e a loja confirma com você. ${esc(cfgLoja().politica || '')}` : 'A loja confere o Pix e a agenda e confirma com você.'} A entrada será descontada do valor final, fechado no fim do serviço. Código ${esc(pago.codigo)}</span></p>` : ''}
         ${naAgenda && !pago ? `<p class="pix" id="pedido-ok"><strong>Sua ficha já está com a loja</strong><span class="pequeno">O horário vale depois que a gente confirmar com você.</span>${comMP() && !S.pets.every(soUnha) ? '<a class="btn-texto" id="pagar-depois" href="pix/">Mudou de ideia? Pagar a entrada</a>' : ''}</p>` : ''}
         <ol class="passos">
           <li id="passo-zap">${naAgenda ? `<h3>Fale com a gente, se quiser</h3><p>A loja já recebeu sua ficha. O WhatsApp serve para mandar o vídeo e tirar dúvidas. Se ele estiver fora do ar, a gente liga para o número que você deixou.</p>` : '<h3>Envie a ficha no WhatsApp</h3><p>Ela já vai prontinha. É só tocar em enviar.</p>'}
@@ -950,7 +958,7 @@
   function finalizar() {
     const tutor = { nome: S.tutor.nome.trim(), tel: S.tutor.tel };
     FA.perfil.salvar(tutor, S.pets);
-    FA.agenda.adicionar({ id: criadoEm = Date.now(), dia: S.dia, hora: S.hora, pets: S.pets.map((p) => p.nome), vem: S.vem, criado: criadoEm, enviado: !!S.pedido,
+    FA.agenda.adicionar({ id: criadoEm = Date.now(), dia: S.dia, hora: S.hora, pets: S.pets.map((p) => p.nome), vem: S.vem, criado: criadoEm, enviado: !!S.pedido, pedido: S.pedido ? S.pedido.id : '', vagas: vagasPagas(),
       semEntrada: S.pets.every(soUnha), entrada: S.pedido && S.pedido.pago ? { codigo: S.pedido.codigo, centavos: S.pedido.pix } : null });
     apagarRascunho();
     ir({ id: 'final', i: 0 }, 'frente');

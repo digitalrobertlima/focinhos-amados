@@ -86,13 +86,22 @@ await caso('servidores: caído, mudo, que recusa ou que pede identificação nã
 /* ---------- Telas ---------- */
 const { default: puppeteer } = await import('puppeteer');
 const FOTOS = process.env.FOTOS; const copia = fs.mkdtempSync(path.join(os.tmpdir(), 'fa-'));
-for (const f of ['agendar.html', 'agenda.html', 'agenda.webmanifest', 'index.html', 'config.json', 'sw.js', 'manifest.webmanifest', 'assets']) fs.cpSync(path.join(raiz, f), path.join(copia, f), { recursive: true });
+for (const f of ['agendar.html', 'agenda.html', 'agenda.webmanifest', 'index.html', 'config.json', 'sw.js', 'manifest.webmanifest', 'assets', 'pix']) fs.cpSync(path.join(raiz, f), path.join(copia, f), { recursive: true });
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
-const site = http.createServer((q, r) => {
+const MP = { api: '', estado: {}, n: 0 }; // serviço do Pix de mentira
+const site = http.createServer(async (q, r) => {
+  if (q.url === '/api/pix/loja') {
+    let b = ''; for await (const x of q) b += x; const d = JSON.parse(b); const diz = (s, o) => { r.writeHead(s, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
+    if (MP.fora) return diz(502, { erro: 'fora' }); if (d.acao === 'valor') return diz(200, { centavos: 3500 });
+    if (d.acao === 'cobrar') { MP.n++; return diz(200, { id: String(MP.n), senha: 'x', codigo: MP.ultimo = `FATESTE${MP.n + 1}`, centavos: 3500, copia: 'x', vence: Date.now() + 2e6 }); }
+    if (d.acao === 'reservados') return diz(200, { reservas: MP.reservas || [] });
+    if (d.acao === 'estado') return diz(200, { estado: MP.estado.tela || 'esperando' });
+    return diz(200, { entradas: d.entradas.map((e) => ({ codigo: e.codigo, estado: MP.estado[e.codigo] || 'esperando', quando: (MP.quando || {})[e.codigo] || 1 })) });
+  }
   const f = path.join(copia, q.url.split('?')[0]); if (!f.startsWith(copia) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' });
   if (!q.url.startsWith('/config.json')) return r.end(fs.readFileSync(f));
-  const c = JSON.parse(fs.readFileSync(f)); c.booking.closedDates = []; c.booking.tosaVolta = ''; return r.end(JSON.stringify(c));
+  const c = JSON.parse(fs.readFileSync(f)); c.booking.closedDates = []; c.booking.tosaVolta = ''; c.pixSite.api = MP.api; return r.end(JSON.stringify(c));
 }).listen(0); await new Promise((ok) => site.on('listening', ok)); const BASE = `http://localhost:${site.address().port}`;
 const nav = await puppeteer.launch({ args: ['--no-sandbox'], headless: true });
 async function abrir(ctx) {
@@ -216,6 +225,41 @@ await caso('cópia no Google: vai trancada, avisa quando atrasa e traz a agenda 
   const outra = await novo(generateSeedWords()); await (await outra.$('#copia-arquivo')).uploadFile(arq); await outra.ate('#aviso', /outra agenda/); assert.equal(await outra.$(`[data-dia="${DIA}"]`), null);
   R.forEach((r) => { r.modo = 'normal'; r.ev.clear(); }); await p.click('#atualizar'); await p.ate('#quando', /em dia/); assert.ok(R.every((r) => [...r.ev.values()].some((e) => N.abrirDia(e, privateKeyFromSeedWords(WORDS.join(' ')))?.dia === DIA))); // devolve a agenda aos servidores
   const n = await p.texto('#lista'); await (await p.$('#copia-arquivo')).uploadFile(arq); await p.ate('#aviso', /já estava aqui/); assert.equal(await p.texto('#lista'), n); assert.deepEqual(p.erros, []); assert.deepEqual(dona.erros, []);
+});
+await caso('Mercado Pago: a agenda marca sozinha pago, vencido e devolvido; vale para horário trocado e para quem paga depois', async () => {
+  MP.api = '/api/pix/loja'; await dona.reload(); await dona.waitForSelector('#e-abrir:not([hidden])'); await dona.type('#pin', '246810'); await dona.click('#e-abrir button'); await dona.ate('#quando', /em dia/);
+  const cartao = (codigoOuHora) => dona.evaluate((h) => { const x = [...document.querySelectorAll('#falta .ag-item')].filter((e) => e.querySelector('h3').innerText.includes(h)).pop(); return x ? x.innerText : ''; }, codigoOuHora);
+  const ver = async (h, re) => { for (let k = 0; k < 40; k++) { await dona.click('#atualizar'); await new Promise((ok) => { setTimeout(ok, 250); }); if (re.test(await cartao(h))) return; } assert.match(await cartao(h), re); };
+  const novo = async (hora) => { const p = await abrir(); await ateRevisao(p, hora); await p.espera('pedido'); return p; };
+  let p = await novo('17:30'); await p.toca('Pagar entrada'); await p.waitForSelector('.ped-qr svg'); const c1 = MP.ultimo; await ver('17:30', /Pix ainda não pago/);
+  MP.fora = true; await ver('17:30', /Pix ainda não pago/); MP.fora = false; MP.estado[c1] = 'pago'; await ver('17:30', /Sinal pago: R\$\s35,00 · Mercado Pago/); await dona.foto('e1-pago');
+  p = await novo('14:30'); await p.toca('Pagar entrada'); await p.waitForSelector('.ped-qr svg'); MP.estado[MP.ultimo] = 'vencido'; await ver('14:30', /Sinal/); await ver('14:30', /^(?![\s\S]*ainda não pago)/);
+  p = await novo('16:30'); await p.toca('Pagar entrada'); await p.waitForSelector('.ped-qr svg'); const c3 = MP.ultimo; await p.toca('Continuar sem pagar'); await p.espera('final'); await ver('16:30', /Thor/); MP.estado[c3] = 'pago'; await ver('16:30', /Sinal pago/); // desistiu e depois pagou o código antigo
+  p = await novo('15:30'); await p.toca('Pedir sem entrada'); await p.espera('final'); await ver('15:30', /Thor/); await p.goto(`${BASE}/pix/index.html`); await p.waitForSelector('#p-gerar'); await p.click('#p-gerar'); await p.waitForSelector('.ped-qr svg'); await ver('15:30', /Pix ainda não pago/); MP.estado[MP.ultimo] = 'pago'; await ver('15:30', /Sinal pago/); assert.deepEqual(p.erros, []);
+  await dona.evaluate(() => { [...document.querySelectorAll('#falta .ag-item')].find((e) => /15:30/.test(e.querySelector('h3').innerText)).querySelector('[data-acao=semSinal]').click(); }); await ver('15:30', /^(?![\s\S]*Sinal pago)/); // o dedo da dona vale mais
+  MP.estado[c1] = 'devolvido'; await dona.reload(); await dona.waitForSelector('#e-abrir:not([hidden])'); await dona.type('#pin', '246810'); await dona.click('#e-abrir button'); await dona.ate('#quando', /em dia/); await ver('17:30', /Sinal devolvido/); assert.ok(!/Sinal pago/.test(await cartao('15:30'))); assert.deepEqual(dona.erros, []); 
+});
+await caso('quem pagou tem prioridade: horário guardado sem ninguém mexer; dois pagando, vale quem pagou primeiro; a dona decide', async () => {
+  const cartoes = (h) => dona.evaluate((x) => [...document.querySelectorAll('#falta .ag-item')].filter((e) => e.querySelector('h3').innerText.includes(x)).map((e) => e.innerText), h);
+  const ver = async (h, fn) => { let c; for (let k = 0; k < 40; k++) { await dona.click('#atualizar'); await new Promise((ok) => { setTimeout(ok, 250); }); c = await cartoes(h); if (fn(c)) return c; } throw new Error(`não chegou: ${JSON.stringify(c)}`); };
+  const h = '14:30'; const cheia = Math.floor(3); const p = []; const cods = []; // 4 clientes escolhem o mesmo horário antes de alguém pagar
+  for (let k = 0; k <= cheia; k++) { const x = await abrir(); await ateRevisao(x, h); await x.espera('pedido'); p.push(x); }
+  for (const x of p.slice(0, 4)) { await x.toca('Pagar entrada'); await x.waitForSelector('.ped-qr svg'); cods.push(MP.ultimo); }
+  MP.quando = {}; cods.forEach((c, k) => { MP.estado[c] = 'pago'; MP.quando[c] = 1000 - k; }); // o último a pedir pagou primeiro
+  const c = await ver(h, (l) => l.filter((t) => /Sinal pago/.test(t)).length === 4); assert.equal(c.filter((t) => /Pagou, mas o horário já estava cheio/.test(t)).length, 1); assert.equal(c.filter((t) => /Horário guardado/.test(t)).length, 3); await dona.foto('e2-dois-pagaram');
+  // agenda publicada: o site não oferece mais o horário, sem a dona confirmar nada
+  const busy = () => N.lerDocVagas([...R[0].ev.values()], pub); for (let k = 0; k < 40 && busy().busy[DIA]?.[h]?.caes !== 4; k++) await new Promise((ok) => { setTimeout(ok, 250); }); assert.equal(busy().busy[DIA][h].caes, 4); for (const x of cods) assert.ok(busy().feitos.includes(await N.resumo(x)));
+  // agenda fechada (a dona ainda não viu): o serviço do Pix informa e o site esconde do mesmo jeito; o que a agenda já marcou não conta duas vezes
+  const outro = '14:00'; const antes = (busy().busy[DIA][outro] || { caes: 0 }).caes; MP.reservas = [{ dia: DIA, vagas: Array(3).fill({ hora: outro, tosa: false }), h: 'novo' }, { dia: DIA, vagas: [{ hora: h, tosa: false }], h: await N.resumo(cods[0]) }];
+  const s = await abrir(); await s.goto(`${BASE}/agendar.html?novo=1`); await s.waitForFunction((d, o) => ((window.CONFIG.booking.busy || {})[d] || {})[o], { timeout: 12000 }, DIA, h);
+  assert.deepEqual(await s.evaluate((d, a, b) => [window.CONFIG.booking.busy[d][a].caes, window.CONFIG.booking.busy[d][b].caes], DIA, h, outro), [4, antes + 3]); MP.reservas = [];
+  // encheu enquanto o cliente decidia: não gera Pix e oferece outro horário
+  const q = await abrir(); await ateRevisao(q, '16:30'); await q.espera('pedido'); MP.reservas = [{ dia: DIA, vagas: Array(3).fill({ hora: '16:30', tosa: false }), h: 'z' }]; const n = MP.n; await q.toca('Pagar entrada'); await q.ate('.wz-tela:last-child', /acabou de garantir este horário/); assert.equal(MP.n, n); await q.foto('e3-encheu');
+  await q.toca('Escolher outro horário'); await q.espera('hora'); assert.equal(await q.$('[data-hora="16:30"]:not([disabled])'), null); await q.click('[data-hora="17:00"]'); await q.espera('revisao'); await q.click('#wz-continuar'); await q.espera('pedido'); await q.toca('Pagar entrada'); await q.waitForSelector('.ped-qr svg'); MP.reservas = [];
+  // pagou com a página fechada, e o horário (o dele) agora consta como cheio: ao voltar, confirma normalmente
+  MP.reservas = [{ dia: DIA, vagas: Array(3).fill({ hora: '17:00', tosa: false }), h: 'dele' }]; MP.estado.tela = 'pago'; await q.reload(); await q.espera('final'); assert.match(await q.texto('.final'), /17:00[\s\S]*paga ✓[\s\S]*fica guardado para você/); MP.reservas = []; MP.estado.tela = '';
+  await dona.evaluate((x) => [...document.querySelectorAll('#falta .ag-item')].find((e) => e.innerText.includes(x) && /já estava cheio/.test(e.innerText)).querySelector('[data-acao=cancelar]').click(), h); await ver(h, (l) => !l.some((t) => /já estava cheio/.test(t)));
+  assert.match(dona.dialogos.pop(), /aplicativo do Mercado Pago/); for (const x of [...p, s, q]) assert.deepEqual(x.erros, []); assert.deepEqual(dona.erros, []); MP.api = '';
 });
 await caso('tudo fora do ar: o cliente cai no caminho do WhatsApp de hoje', async () => {
   R.forEach((r) => { r.modo = 'fora'; }); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('pedido'); await p.toca('Pagar entrada'); await p.ate('.wz-tela:last-child', /Não consegui enviar/);
