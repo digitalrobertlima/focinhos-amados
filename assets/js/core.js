@@ -48,7 +48,8 @@
   const CHAVE_SELO = 'fa:selo:v1';
   /* Todos os dados do CLIENTE guardados neste celular. A chave da loja (fa:painel:v1) fica de fora de propósito:
      apagar os dados do cliente nunca pode apagar a chave que dá selos. */
-  const CHAVES_CLIENTE = [CHAVE_PERFIL, CHAVE_AGENDA, CHAVE_RASCUNHO, CHAVE_SELO, CHAVE_INSTALAR];
+  const CHAVE_PIX = 'fa:pix:v1';
+  const CHAVES_CLIENTE = [CHAVE_PERFIL, CHAVE_AGENDA, CHAVE_RASCUNHO, CHAVE_SELO, CHAVE_INSTALAR, CHAVE_PIX];
   function ler(chave, padrao) {
     try { const v = localStorage.getItem(chave); return v ? JSON.parse(v) : padrao; } catch (_) { return padrao; }
   }

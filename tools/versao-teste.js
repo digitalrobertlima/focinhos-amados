@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const raiz = process.env.RAIZ ? path.resolve(process.env.RAIZ) : path.resolve(__dirname, '..');
 const FAIXA = '<div id="faixa-teste" style="background:#7a1f00;color:#fff;text-align:center;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px">Versão de teste. Não é o site oficial.</div>';
-for (const f of fs.readdirSync(raiz).filter((x) => x.endsWith('.html'))) {
+for (const f of [...fs.readdirSync(raiz).filter((x) => x.endsWith('.html')), 'pix/index.html']) {
   const arq = path.join(raiz, f); let s = fs.readFileSync(arq, 'utf8');
   s = s.replace(/^[ \t]*<script[^>]*(?:googletagmanager\.com\/gtm\.js|assets\/js\/google-tag\.js|assets\/js\/pixel\.js)[^>]*><\/script>\r?\n/gm, '');
   if (!s.includes('id="faixa-teste"')) s = s.replace(/<body[^>]*>/, (b) => `${b}\n${FAIXA}`);
@@ -20,6 +20,8 @@ for (const f of fs.readdirSync(raiz).filter((x) => x.endsWith('.html'))) {
 const TESTE = { chave: '3a21d218ffcd4dafbc2c1c139157fa2dca3ca2bc3ba5344f3576fb18a1db54ea', aviso: 'https://ntfy.sh/focinhos-teste-d5fcafee7f5d' };
 const cfg = path.join(raiz, 'config.json'); fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/("agendaLoja": \{[\s\S]*?"aviso": )"[^"]*"/, `$1"${TESTE.aviso}"`));
 require('child_process').execFileSync('node', ['--no-warnings', path.join(__dirname, 'agenda-loja.js'), 'ligar', TESTE.chave], { env: { ...process.env, RAIZ: raiz }, stdio: 'inherit' });
+// Página /pix com Pix de mentira. Com PIX_API=/api/pix/loja, a versão de teste usa o servidor de verdade.
+const comPix = fs.readFileSync(cfg, 'utf8').replace(/("pixSite": \{[\s\S]*?"api": )"[^"]*"/, `$1"${process.env.PIX_API || 'simulado'}"`); fs.writeFileSync(cfg, comPix);
 const core = path.join(raiz, 'assets/js/core.js'); let c = fs.readFileSync(core, 'utf8');
 if (!c.includes('[TESTE]')) {
   const novo = c.replace("encodeURIComponent(texto || '')", "encodeURIComponent('[TESTE] ' + (texto || ''))");

@@ -8,6 +8,7 @@
     "test": "node tools/test-app.js",
     "test:conversas": "node tools/test-conversas.mjs",
     "test:agenda": "node tools/test-agenda.mjs",
+    "test:pix": "node tools/test-pix.mjs",
     "build:dist": "node tools/build-dist.js",
     "set:version": "node tools/set-version.js",
     "scan:unused": "node tools/find-unreferenced.js"

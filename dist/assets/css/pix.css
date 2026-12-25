@@ -1,0 +1,22 @@
+/* Página /pix: pagar a entrada de um horário já combinado */
+.pix-pagina{ max-width: 520px; margin: 0 auto; padding: 18px 20px 48px; }
+.pix-logo{ display: block; width: 72px; margin: 0 auto 10px; }
+.pix-logo img{ display: block; width: 72px; height: 72px; object-fit: contain; }
+.pix-pagina h1{ font-size: clamp(1.6rem, 7vw, 2rem); font-weight: 900; color: var(--verde-noite); text-align: center; outline: none; }
+.pix-pagina form{ margin-top: 20px; }
+.pix-valor{ margin: 14px 0 0; text-align: center; font-size: 2.6rem; line-height: 1.1; font-weight: 900; color: var(--verde-escuro); }
+.pix-pagina .btn-largo{ margin-top: 16px; }
+.pix-erro{ margin-top: 14px; color: var(--erro); font-weight: 800; text-align: center; }
+.pix-pagina .pix{ text-align: center; }
+.pix-espera{ display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; font-weight: 800; color: var(--verde-noite); }
+.pix-espera::before{ content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--sol); animation: pixPulsa 1.4s ease-in-out infinite; }
+@keyframes pixPulsa{ 50%{ opacity: .25; } }
+@media (prefers-reduced-motion: reduce){ .pix-espera::before{ animation: none; } }
+.pix-certo{ display: grid; place-items: center; width: 96px; height: 96px; margin: 8px auto 14px; border-radius: 50%; background: var(--verde); }
+.pix-certo svg{ width: 54px; height: 54px; }
+.pix-resumo{ margin: 18px 0 0; padding: 16px; border-radius: 18px; background: var(--branco); box-shadow: var(--sombra); display: grid; gap: 8px; }
+.pix-resumo div{ display: flex; justify-content: space-between; gap: 16px; }
+.pix-resumo dt{ color: var(--suave); } .pix-resumo dd{ margin: 0; font-weight: 800; text-align: right; }
+.pix-simular{ margin-top: 22px; padding: 14px; border-radius: 16px; border: 2px dashed #7a1f00; display: grid; gap: 8px; text-align: center; }
+.pix-pagina select.entrada, .pix-pagina input[type="date"]{ -webkit-appearance: none; appearance: none; }
+.pix-pagina select.entrada{ padding-right: 48px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2301661f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 20px; }

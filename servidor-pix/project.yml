@@ -1,0 +1,20 @@
+# Serviço do Pix (DigitalOcean Functions). Guia: docs/pix-mercado-pago.md
+# As chaves vêm das variáveis criptografadas do painel. Nunca escreva uma chave aqui.
+packages:
+  - name: pix
+    functions:
+      - name: loja
+        runtime: nodejs:22
+        main: main
+        web: raw
+        environment:
+          PIX_LIGADO: "${PIX_LIGADO}"
+          MP_ACCESS_TOKEN: "${MP_ACCESS_TOKEN}"
+          MP_WEBHOOK_SECRET: "${MP_WEBHOOK_SECRET}"
+          PUBLIC_URL: "${PUBLIC_URL}"
+          ENTRADA_CENTAVOS: "${ENTRADA_CENTAVOS}"
+          AVISO_URL: "${AVISO_URL}"
+        limits:
+          timeout: 25000
+          memory: 128
+          logs: 16

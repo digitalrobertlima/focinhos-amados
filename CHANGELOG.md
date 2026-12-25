@@ -1,3 +1,8 @@
+## Em teste (branch `pix-mercado-pago`)
+- Página `/pix`, **desligada**: quem já combinou o horário paga a entrada por Pix do Mercado Pago, e a tela confirma sozinha. O valor fica no serviço, nunca no site. Guia em `docs/pix-mercado-pago.md`.
+- "Apagar meus dados" também apaga o Pix em aberto.
+- Testes: `npm run test:pix`.
+
 ## 0.4.14
 - Aplicativo Android da agenda (teste): avisa pedido novo sem Google nem ntfy e se atualiza sozinho. Guia em `docs/aplicativo-android.md`.
 - Botão "Sinal: não pagou / pagou" em todo agendamento, com o valor.

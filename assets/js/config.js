@@ -24,6 +24,7 @@ window.CONFIG = {
     askForVideo: true
   },
   agendaLoja: { ativo: false, chave: "", relays: [], reservas: [], aviso: "", entrada: 0, pix: {}, politica: "" },
+  pixSite: { api: "" },
   loyalty: { publicKey: null },
   payments: { pixKey: "", pixKeyType: "", pixHolder: "", depositNote: "" },
   waTemplates: {

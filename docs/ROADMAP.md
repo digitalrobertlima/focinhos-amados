@@ -16,7 +16,7 @@ O site oficial (v0.4.10) monta a ficha e o cliente envia pelo WhatsApp. Se ele n
 |---|---|---|---|
 | 1 | **Pedido chega sozinho na agenda da dona** (site → rede Nostr → aplicativo) | Feito, na versão de teste | Um pedido feito no celular de um cliente aparece no dela, e ela usa por alguns dias |
 | 2 | **Aplicativo Android da agenda**, com aviso próprio e atualização sozinha | Feito, versão de teste | Instalado no celular dela, avisando com a tela apagada |
-| 3 | **Mercado Pago** como caminho principal do sinal | **Foco: é o próximo a ser feito** | Um Pix real de valor baixo marca "Sinal: Pagou" sozinho, com a tela do cliente aberta e fechada |
+| 3 | **Mercado Pago** como caminho principal do sinal | **Em teste, sem Pix real ainda:** `docs/pix-mercado-pago.md` | Um Pix real de valor baixo marca "Sinal: Pagou" sozinho, com a tela do cliente aberta e fechada |
 | 4 | **Versão 0.5 no site oficial** (branch `v0.5.x`; a `v0.4.x` fica de reserva) | Depende de 1 e das pendências abaixo | Trocada na DigitalOcean e testada |
 | 5 | **Aplicativo único do pet shop:** cliente e loja | A fazer | Ver abaixo |
 | 6 | **Menos pontos únicos de falha:** servidor Nostr próprio, plano para a hospedagem | A fazer | Desligar uma peça e a loja continuar |

@@ -1,0 +1,30 @@
+# Aplicativo de TESTE na DigitalOcean, separado do site oficial (app.yaml). Guia: docs/pix-mercado-pago.md
+name: focinhos-teste
+static_sites:
+  - name: web
+    github:
+      repo: digitalrobertlima/focinhos-amados
+      branch: pix-mercado-pago
+      deploy_on_push: true
+    source_dir: "/"
+    build_command: "npm ci && PIX_API=/api/pix/loja node tools/versao-teste.js && npm run build:dist"
+    output_dir: "dist"
+    routes:
+      - path: "/"
+functions:
+  - name: servidor-pix
+    github:
+      repo: digitalrobertlima/focinhos-amados
+      branch: pix-mercado-pago
+      deploy_on_push: true
+    source_dir: "/servidor-pix"
+    routes:
+      - path: "/api"
+    envs:
+      - { key: PIX_LIGADO, value: "nao" }
+      - { key: ENTRADA_CENTAVOS, value: "100" }
+      - { key: PUBLIC_URL, value: "${APP_URL}" }
+      - { key: AVISO_URL, value: "" }
+      # Preencher no painel, marcadas como criptografadas:
+      - { key: MP_ACCESS_TOKEN, value: "", type: SECRET }
+      - { key: MP_WEBHOOK_SECRET, value: "", type: SECRET }

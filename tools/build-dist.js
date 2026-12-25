@@ -29,6 +29,9 @@ function main(){
   const roots = fs.readdirSync(repo).filter(f => /\.(html|webmanifest|xml|txt|json)$/i.test(f) || ['sw.js'].includes(f));
   for (const f of roots){ copyFile(path.join(repo, f), path.join(dist, f)); }
 
+  // /pix é uma pasta, para o endereço funcionar sem .html
+  copyFile(path.join(repo, 'pix', 'index.html'), path.join(dist, 'pix', 'index.html'));
+
   // Copy assets/css and assets/js entirely
   const cssDir = path.join(repo, 'assets', 'css');
   const jsDir = path.join(repo, 'assets', 'js');
@@ -37,6 +40,7 @@ function main(){
 
   // Scan for referenced assets (images)
   const pages = roots.filter(f => f.endsWith('.html')).map(f => path.join(repo, f));
+  pages.push(path.join(repo, 'pix', 'index.html'));
   const codeFiles = [...pages, ...['manifest.webmanifest', 'sw.js'].map(f => path.join(repo, f)).filter(f => fs.existsSync(f))];
   if (fs.existsSync(cssDir)) codeFiles.push(...walk(cssDir));
   if (fs.existsSync(jsDir)) codeFiles.push(...walk(jsDir));
