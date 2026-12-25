@@ -4,6 +4,19 @@ Anotado em 24/12/2026, com o Robert. Regra: só se passa para a etapa seguinte q
 
 **Onde queremos chegar:** um aplicativo só, exclusivo do pet shop, para o **cliente** e para **quem trabalha na loja**, sem depender de uma única empresa para receber pedidos.
 
+## Feito até 25/12/2026, tudo só na versão de teste
+
+- Primeiros Pix de verdade: dois de R$ 1, confirmados sozinhos na tela. O aviso do Mercado Pago chega ao servidor.
+- Servidor de teste na Oracle, com HTTPS e um registro próprio dos Pix que não se apaga ao atualizar.
+- Quem paga a entrada fica com o horário guardado, sem ninguém marcar à mão.
+- A dona controla pela agenda: todos os Pix, valor e pausa da entrada, limite de cães e de tosas, dias, horários e datas fechadas.
+- Cópia da agenda no Google Drive, trancada com as 12 palavras (não leva as palavras). E, em separado, as próprias palavras num arquivo trancado por senha.
+- Agenda de teste nova, com outras 12 palavras.
+
+**Falta testar de verdade:** Pix pago com a página fechada, Pix vencido, devolução, a agenda com os Pix reais e as cópias no Drive.
+
+**Aplicativo Android:** o APK publicado é anterior a tudo isso. Pelo código, ele abre a agenda nova com as palavras novas e recebe os pedidos (não testado), mas não tem "Limites e horários" nem "Pagamentos", e não confere o Pix sozinho. Atualizar o aplicativo é um trabalho à parte: dentro dele a agenda não tem o endereço do serviço do Pix.
+
 ## De onde saímos
 
 O site oficial (v0.4.10) monta a ficha e o cliente envia pelo WhatsApp. Se ele não envia, ou se o WhatsApp cai, o pedido se perde.
@@ -16,7 +29,7 @@ O site oficial (v0.4.10) monta a ficha e o cliente envia pelo WhatsApp. Se ele n
 |---|---|---|---|
 | 1 | **Pedido chega sozinho na agenda da dona** (site → rede Nostr → aplicativo) | Feito, na versão de teste | Um pedido feito no celular de um cliente aparece no dela, e ela usa por alguns dias |
 | 2 | **Aplicativo Android da agenda**, com aviso próprio e atualização sozinha | Feito, versão de teste | Instalado no celular dela, avisando com a tela apagada |
-| 3 | **Mercado Pago** como caminho principal do sinal | **Em teste, sem Pix real ainda:** `docs/pix-mercado-pago.md` | Um Pix real de valor baixo marca "Sinal: Pagou" sozinho, com a tela do cliente aberta e fechada |
+| 3 | **Mercado Pago** como caminho principal do sinal | **Em teste, com Pix real de R$ 1 funcionando:** `docs/pix-mercado-pago.md` | Um Pix real de valor baixo marca "Sinal: Pagou" sozinho, com a tela do cliente aberta e fechada |
 | 4 | **Versão 0.5 no site oficial** (branch `v0.5.x`; a `v0.4.x` fica de reserva) | Depende de 1 e das pendências abaixo | Trocada na DigitalOcean e testada |
 | 5 | **Aplicativo único do pet shop:** cliente e loja | A fazer | Ver abaixo |
 | 6 | **Menos pontos únicos de falha:** servidor Nostr próprio, plano para a hospedagem | A fazer | Desligar uma peça e a loja continuar |
@@ -32,7 +45,7 @@ O site oficial (v0.4.10) monta a ficha e o cliente envia pelo WhatsApp. Se ele n
 
 **Se o servidor cair:** o site oferece o Pix direto na chave da loja, e a dona marca o sinal à mão. O pedido nunca depende do servidor.
 
-**O que falta:**
+**O que falta** (lista de 24/12; os itens 2, 3 e 4 já estão feitos no teste, menos a devolução e a troca das senhas):
 1. Decidir a conta: o dinheiro cai na conta Mercado Pago dona da chave.
 2. Criar a aplicação em "Suas integrações" e pegar o Access Token e a assinatura do webhook. Vão direto para o servidor, nunca para o GitHub nem para o chat.
 3. Decidir onde roda. A VPS da Oracle já tem isso funcionando; conferir antes as regras novas do plano grátis e trocar as senhas expostas.
@@ -60,7 +73,12 @@ O site oficial (v0.4.10) monta a ficha e o cliente envia pelo WhatsApp. Se ele n
 ## 6. Pontos únicos de falha
 
 - O computador de casa e o da loja podem guardar cópias da agenda. O da loja só fica ligado no expediente: serve de cópia, não de peça da qual algo dependa.
+- As 12 palavras podem ir para o Google Drive num arquivo trancado por senha (pedido do Robert, 25/12/2026). O papel continua sendo a cópia principal.
 - A cópia do site no GitHub Pages já existe; falta ensaiar a troca do domínio.
+
+## Depois da versão 0.5: Google Pay
+
+Ideia do Robert (25/12/2026), só anotada: aceitar Google Pay na entrada. Avaliar antes se o Mercado Pago oferece isso no site e quanto custa.
 
 ## 7. Criptomoeda
 

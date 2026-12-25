@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://relay.primal.net wss://nos.lol wss://nostr.data.haus wss://relay.snort.social wss://relay.damus.io wss://nostr.mom wss://offchain.pub wss://nostr.bitcoiner.social; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://relay.primal.net wss://nos.lol wss://nostr.data.haus wss://offchain.pub wss://relay.damus.io wss://relay.snort.social wss://nostr.mom wss://nostr.bitcoiner.social; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
   <meta name="referrer" content="no-referrer">
   <title>Agenda da loja • Focinhos Amados</title>
   <meta name="robots" content="noindex,nofollow,noarchive">
@@ -36,7 +36,8 @@
       <div class="cartao" id="e-inicio"><h1>Primeira vez neste celular</h1>
         <p class="muted">A agenda é aberta por 12 palavras, como uma carteira. Ninguém consegue recuperá-las por você.</p>
         <button type="button" class="btn btn-principal btn-largo" id="criar">Criar a agenda da loja</button>
-        <button type="button" class="btn btn-claro btn-largo" id="ja-tenho" style="margin-top:10px">Já tenho as 12 palavras</button></div>
+        <button type="button" class="btn btn-claro btn-largo" id="ja-tenho" style="margin-top:10px">Já tenho as 12 palavras</button>
+        <button type="button" class="btn-texto usar-copia">Usar a cópia trancada das palavras</button></div>
       <div class="cartao" id="e-palavras"><h1>Anote no papel</h1>
         <p class="muted">Na ordem, com letra clara. São palavras em português, sem acento. Estas palavras são novas e servem só para a agenda. <b>Nunca use aqui as palavras de uma carteira de Bitcoin.</b></p>
         <ol class="ag-palavras" id="palavras"></ol>
@@ -47,7 +48,12 @@
       <form class="cartao" id="e-digitar"><h1>Digite as 12 palavras</h1>
         <p class="muted">Só as da agenda, com espaço entre elas. Nunca as de uma carteira de Bitcoin.</p>
         <div class="campo"><label for="digitadas">Palavras</label><textarea id="digitadas" class="entrada" rows="4" autocapitalize="none" autocomplete="off" spellcheck="false" required></textarea></div>
-        <button class="btn btn-principal btn-largo">Continuar</button><button type="button" class="btn-texto voltar">Voltar</button></form>
+        <button class="btn btn-principal btn-largo">Continuar</button><button type="button" class="btn-texto usar-copia">Usar a cópia trancada das palavras</button><button type="button" class="btn-texto voltar">Voltar</button></form>
+      <form class="cartao" id="e-copia"><h1>Abrir a cópia das palavras</h1>
+        <p class="muted">Escolha no Drive o arquivo <b>palavras-focinhos-trancadas</b> e digite a senha dele.</p>
+        <div class="campo"><label for="ec-arquivo">Arquivo</label><input type="file" id="ec-arquivo" class="entrada" accept=".txt,text/plain" required></div>
+        <div class="campo"><label for="ec-senha">Senha do arquivo</label><textarea id="ec-senha" class="entrada" rows="2" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" required></textarea></div>
+        <button class="btn btn-principal btn-largo">Abrir</button><button type="button" class="btn-texto voltar">Voltar</button></form>
       <form class="cartao" id="e-pin"><h1>Crie um PIN</h1>
         <p class="muted">Ele tranca a agenda neste celular. Use 6 números ou mais, diferentes da senha do banco.</p>
         <div class="campo"><label for="pin1">PIN</label><input id="pin1" class="entrada" type="password" inputmode="numeric" autocomplete="off" required></div>
@@ -122,6 +128,14 @@
         <h3>Trazer uma cópia de volta</h3>
         <p class="muted pequeno">Use se a agenda sumir. Escolha no Drive o arquivo mais novo. Nada do que já está aqui é apagado.</p>
         <label class="btn btn-claro btn-largo" for="copia-arquivo">Escolher o arquivo</label><input type="file" id="copia-arquivo" accept=".txt,text/plain" class="sr-only">
+        <form id="copia-palavras"><h3>Guardar as 12 palavras trancadas</h3>
+          <p class="muted pequeno">As palavras vão num arquivo trancado por uma senha. O Google guarda o arquivo, mas não consegue ler. Quem tiver o arquivo <b>e</b> a senha abre a agenda.</p>
+          <p class="muted pequeno">Anote a senha no papel. Não guarde a senha no Google nem mande por mensagem. Se esquecer, o arquivo não abre mais: por isso, continue guardando o papel das 12 palavras.</p>
+          <div class="campo"><label for="cp-senha">Senha do arquivo</label><textarea id="cp-senha" class="entrada" rows="2" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" required></textarea></div>
+          <button type="button" class="btn btn-claro btn-largo" id="cp-sugerir">Sugerir uma senha</button>
+          <div class="campo"><label for="cp-senha2">Repita a senha, lendo do papel</label><textarea id="cp-senha2" class="entrada" rows="2" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" required></textarea></div>
+          <div class="campo"><label for="cp-pin">PIN da agenda</label><input id="cp-pin" class="entrada" type="password" inputmode="numeric" autocomplete="off" required></div>
+          <button class="btn btn-principal btn-largo">Guardar as palavras no Google</button></form>
       </details>
       <details class="cartao"><summary>Ajustes e segurança</summary>
         <p class="muted pequeno">Código público da loja. Pode mostrar: ele só serve para o site saber a quem mandar os pedidos.</p>

@@ -235,6 +235,19 @@ await caso('cópia no Google: vai trancada, avisa quando atrasa e traz a agenda 
   R.forEach((r) => { r.modo = 'normal'; r.ev.clear(); }); await p.click('#atualizar'); await p.ate('#quando', /em dia/); assert.ok(R.every((r) => [...r.ev.values()].some((e) => N.abrirDia(e, privateKeyFromSeedWords(WORDS.join(' ')))?.dia === DIA))); // devolve a agenda aos servidores
   const n = await p.texto('#lista'); await (await p.$('#copia-arquivo')).uploadFile(arq); await p.ate('#aviso', /já estava aqui/); assert.equal(await p.texto('#lista'), n); assert.deepEqual(p.erros, []); assert.deepEqual(dona.erros, []);
 });
+await caso('12 palavras trancadas por senha: senha fraca e PIN errado não passam; o arquivo não mostra nada e abre em outro celular', async () => {
+  const p = dona; const b = '#copia-palavras .btn-principal'; const poe = (o) => p.evaluate((x) => { for (const [k, v] of Object.entries(x)) document.getElementById(k).value = v; }, o); await p.evaluate(() => { window.__copia = null; document.getElementById('copia').open = true; });
+  const tenta = async (senha, senha2, pin, re) => { await poe({ 'cp-senha': senha, 'cp-senha2': senha2, 'cp-pin': pin }); await p.click(b); await p.ate('#aviso', re); await p.waitForSelector(`${b}:not([disabled])`); };
+  const boa = 'Cachorro azul dança às 7'; await tenta('curta', 'curta', '246810', /14 letras/); await tenta('123456789012345678', '123456789012345678', '246810', /fácil de adivinhar/); await tenta('meu gato bonito 246810', 'meu gato bonito 246810', '246810', /Não use o PIN/); await tenta(boa, boa, '111111', /PIN incorreto/); await tenta(boa, `${boa}x`, '246810', /diferentes/);
+  assert.equal(await p.evaluate(() => window.__copia), null); await p.click('#cp-sugerir'); const s = await p.$eval('#cp-senha', (e) => e.value); assert.equal(s.split(' ').length, 6); assert.ok(s.split(' ').every((x) => wordlist.includes(x))); await p.foto('h1-palavras');
+  await tenta(boa, `  ${boa.replace(' ', '  ')} `, '246810', /Cópia entregue/); const c = await p.evaluate(() => window.__copia); assert.equal(c.nome, 'palavras-focinhos-trancadas.txt'); assert.deepEqual(Object.keys(JSON.parse(c.texto)).sort(), ['d', 'iv', 'sal', 'tipo', 'v', 'voltas']); assert.equal(await p.$eval('#cp-senha', (e) => e.value), '');
+  assert.ok(!WORDS.some((w) => Buffer.from(JSON.parse(c.texto).d, 'base64').toString('latin1').includes(w)) && !c.texto.includes('Cachorro')); assert.ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('Cachorro'));
+  const arq = path.join(copia, c.nome); fs.writeFileSync(arq, c.texto); const mexido = path.join(copia, 'mexido.txt'); fs.writeFileSync(mexido, JSON.stringify({ ...JSON.parse(c.texto), d: Buffer.from('x'.repeat(90)).toString('base64') }));
+  const q = await abrir(); await q.goto(`${BASE}/agenda.html`); await q.waitForSelector('#e-inicio:not([hidden])'); await q.click('#e-inicio .usar-copia'); await q.waitForSelector('#e-copia:not([hidden])'); await q.foto('h2-abrir'); const campo = await q.$('#ec-arquivo');
+  const abre = async (f, senha) => { await campo.uploadFile(f); await q.$eval('#ec-senha', (e, x) => { e.value = x; }, senha); await q.click('#e-copia .btn-principal'); }; const livre = () => q.waitForSelector('#e-copia .btn-principal:not([disabled])');
+  await abre(path.join(copia, 'foto.txt'), boa); await q.ate('#aviso', /não é a cópia das 12 palavras/); await livre(); await abre(arq, 'outra senha qualquer'); await q.ate('#aviso', /senha não confere/); await livre(); await abre(mexido, boa); await q.ate('#aviso', /senha não confere/); await livre();
+  await abre(arq, boa); await q.waitForSelector('#e-pin:not([hidden])'); await q.type('#pin1', '135791'); await q.type('#pin2', '135791'); await q.click('#e-pin button'); await q.ate('#quando', /em dia/); assert.equal(await q.$eval('#meu-codigo', (e) => e.textContent), pub); assert.deepEqual([...p.erros, ...q.erros], []); await q.browserContext().close(); // páginas abertas disputam a conexão com os servidores de teste
+});
 await caso('Mercado Pago: a agenda marca sozinha pago, vencido e devolvido; vale para horário trocado e para quem paga depois', async () => {
   MP.api = '/api/pix/loja'; await dona.reload(); await dona.waitForSelector('#e-abrir:not([hidden])'); await dona.type('#pin', '246810'); await dona.click('#e-abrir button'); await dona.ate('#quando', /em dia/);
   const cartao = (codigoOuHora) => dona.evaluate((h) => { const x = [...document.querySelectorAll('#falta .ag-item')].filter((e) => e.querySelector('h3').innerText.includes(h)).pop(); return x ? x.innerText : ''; }, codigoOuHora);
@@ -292,7 +305,7 @@ await caso('dona muda limites, dias e horários: o site e o servidor obedecem; o
   assert.ok(h.hs.includes('09:00') && !h.hs.includes('15:30')); assert.ok(h.dias[0] > 0); assert.equal(h.dias[outro], 0); assert.deepEqual(c.erros, []);
   const q = await abrir(); await q.goto(`${BASE}/agenda.html`); await q.waitForSelector('#e-inicio:not([hidden])'); await q.click('#ja-tenho'); await q.type('#digitadas', WORDS.join(' ')); await q.click('#e-digitar button'); await q.type('#pin1', '135791'); await q.type('#pin2', '135791'); await q.click('#e-pin button'); await q.ate('#quando', /em dia/);
   await q.click('#regras summary'); await q.waitForSelector('#rg-horas button'); assert.equal(await q.$eval('#rg-caes', (e) => e.value), '5');
-  await p.click('#rg-padrao'); await p.ate('#rg-situacao', /Voltou ao padrão/); await new Promise((ok) => { setTimeout(ok, 2500); }); await p.ate('#quando', /em dia/); await c.goto(`${BASE}/agendar.html?novo=1`); await pronto(3); assert.equal(MP.dona.regras().petsAtSameTime, undefined); assert.deepEqual([...p.erros, ...q.erros], []);
+  await p.click('#rg-padrao'); await p.ate('#rg-situacao', /Voltou ao padrão/); await new Promise((ok) => { setTimeout(ok, 2500); }); await p.ate('#quando', /em dia/); await c.goto(`${BASE}/agendar.html?novo=1`); await pronto(3); assert.equal(MP.dona.regras().petsAtSameTime, undefined); assert.deepEqual([...p.erros, ...q.erros], []); await c.browserContext().close(); await q.browserContext().close();
 });
 await caso('agenda nova: avisa que ainda não recebe pedidos, e os Pix já pagos entram com um toque, uma vez só', async () => {
   const W = generateSeedWords(); const velho = fs.readFileSync(cfgArq, 'utf8'); const p = await abrir(); await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])');
@@ -302,19 +315,20 @@ await caso('agenda nova: avisa que ainda não recebe pedidos, e os Pix já pagos
   await p.reload(); await p.waitForSelector('#e-abrir:not([hidden])'); await p.type('#pin', '135791'); await p.click('#e-abrir button'); await p.ate('#quando', /em dia/); assert.equal(await p.$eval('#ligar-site', (e) => e.hidden), true);
   await p.click('#pagamentos summary'); await p.ate('#pg-lista', /Pôr na agenda/); assert.equal((await p.$$('[data-trazer]')).length, 2); await p.foto('g4-trazer');
   for (const x of ['FA222222', 'FA333333']) { await p.waitForSelector(`[data-trazer=${x}]`); await p.click(`[data-trazer=${x}]`); await p.waitForFunction((k) => !document.querySelector(`[data-trazer=${k}]`), {}, x); }
-  await new Promise((ok) => { setTimeout(ok, 2000); }); const f = await p.texto('#falta'); assert.match(f, /Bem Prático: 3/); assert.match(f, /Thor \(1 de 2\)[\s\S]*Banho e tosa/i); assert.match(f, /Horário guardado/); await p.foto('g5-trazido'); assert.deepEqual(p.erros, []); fs.writeFileSync(cfgArq, velho); MP.api = ''; MP.dona = null;
+  await new Promise((ok) => { setTimeout(ok, 2000); }); const f = await p.texto('#falta'); assert.match(f, /Bem Prático: 3/); assert.match(f, /Thor \(1 de 2\)[\s\S]*Banho e tosa/i); assert.match(f, /Horário guardado/); await p.foto('g5-trazido'); assert.deepEqual(p.erros, []); await p.browserContext().close(); fs.writeFileSync(cfgArq, velho); MP.api = ''; MP.dona = null;
 });
 await caso('tudo fora do ar: o cliente cai no caminho do WhatsApp de hoje', async () => {
   R.forEach((r) => { r.modo = 'fora'; }); const p = await abrir(); await ateRevisao(p, '14:00'); await p.espera('pedido'); await p.toca('Pagar entrada'); await p.ate('.wz-tela:last-child', /Não consegui enviar/);
   await p.toca('Pedir sem entrada'); await p.espera('final'); assert.match(await p.texto('.final'), /Agora é só confirmar no WhatsApp![\s\S]*Enviar no WhatsApp/); assert.deepEqual(p.avisos, []);
 });
 await caso('site fora do ar de verdade: o aplicativo da dona abre do próprio celular', async () => {
-  R.forEach((r) => { r.modo = 'normal'; }); const c = await nav.createBrowserContext(); const p = await c.newPage(); await p.setViewport({ width: 390, height: 844 });
+  R.forEach((r) => { r.modo = 'normal'; }); await nav.close(); const nav2 = await puppeteer.launch({ args: ['--no-sandbox'], headless: true }); // celular novo: com mais de 20 abas abertas, o Chrome segura as conexões novas
+  const p = await nav2.newPage(); await p.setViewport({ width: 390, height: 844 });
   await p.goto(`${BASE}/agenda.html`); await p.waitForSelector('#e-inicio:not([hidden])'); await p.click('#ja-tenho'); await p.type('#digitadas', WORDS.join(' ')); await p.click('#e-digitar button'); await p.type('#pin1', '246810'); await p.type('#pin2', '246810'); await p.click('#e-pin button');
   await p.waitForFunction(() => /Em dia/.test(document.getElementById('quando').textContent), { timeout: 15000 }); await new Promise((ok) => setTimeout(ok, 2500));
   site.close(); site.closeAllConnections(); R.forEach((r) => { r.modo = 'fora'; });
   await p.reload(); await p.waitForSelector('#e-abrir:not([hidden])', { timeout: 10000 }); await p.type('#pin', '246810'); await p.click('#e-abrir button'); await p.waitForSelector('#tudo:not([hidden])');
-  await p.evaluate((d) => document.querySelector(`[data-dia="${d}"]`).click(), DIA); assert.match(await p.$eval('#lista', (e) => e.innerText), /REX/i);
+  await p.evaluate((d) => document.querySelector(`[data-dia="${d}"]`).click(), DIA); assert.match(await p.$eval('#lista', (e) => e.innerText), /REX/i); await nav2.close();
 });
-await nav.close(); site.close(); R.forEach((r) => { r.w.clients.forEach((c) => c.terminate()); r.w.close(); }); fs.rmSync(copia, { recursive: true });
+site.close(); R.forEach((r) => { r.w.clients.forEach((c) => c.terminate()); r.w.close(); }); fs.rmSync(copia, { recursive: true });
 console.log(falhas ? `${falhas} falha(s)` : 'Tudo certo'); process.exit(falhas ? 1 : 0);

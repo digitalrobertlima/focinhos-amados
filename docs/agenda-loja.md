@@ -42,9 +42,18 @@ O lançamento no Bem Prático é manual de propósito: é ali que a loja confere
 Uma camada a mais, além do celular e dos servidores. Não precisa registrar nada no Google: usa a conta que já está no aparelho.
 
 - **Guardar:** "Cópia no Google" → **Guardar cópia no Google** → escolher **Drive** → **Salvar**. O aplicativo lembra depois de 7 dias. Não é automático.
-- **O que vai:** um arquivo `.txt` trancado, com a agenda toda. O Google não consegue ler. As 12 palavras **não** vão junto e nunca devem ser guardadas no Google.
+- **O que vai:** um arquivo `.txt` trancado, com a agenda toda. O Google não consegue ler. As 12 palavras **não** vão junto. Elas nunca devem ir ao Google abertas (nota, foto, print ou documento).
 - **Trazer de volta:** no celular novo, digitar as 12 palavras, criar o PIN e, em "Cópia no Google", escolher o arquivo mais novo. Vale a mudança mais nova de cada horário, então uma cópia antiga não desfaz nada.
 - Sem as 12 palavras, a cópia não abre.
+
+### As 12 palavras num arquivo trancado
+
+Pedido do Robert (25/12/2026): guardar as palavras no Drive sem o Google conseguir ler.
+
+- **Guardar:** "Cópia no Google" → **Guardar as 12 palavras trancadas**. Pede uma senha de 14 letras ou mais (o botão sugere 6 palavras sorteadas) e o PIN. O celular confere que o arquivo abre antes de entregar.
+- **Como é trancado:** AES-256-GCM, com a chave tirada da senha por PBKDF2-SHA-256 (2 milhões de voltas, sal sorteado). A senha não é guardada nem enviada. O PIN não serve: quem tivesse o arquivo testaria todos em pouco tempo.
+- **Abrir:** no celular novo, "Usar a cópia trancada das palavras", escolher o arquivo e digitar a senha. Depois, criar o PIN.
+- **Cuidado:** arquivo e senha juntos abrem a agenda. A senha fica no papel, nunca no Google, no gerenciador de senhas do Google nem em mensagem. Esqueceu a senha, o arquivo não abre. O papel das 12 palavras continua sendo a cópia principal.
 - O aplicativo sabe que entregou o arquivo ao Drive, mas não que o envio terminou. Confira no Drive.
 
 ## Verificação de ponta a ponta: do que ainda dependemos
@@ -134,4 +143,5 @@ O segundo comando é opcional. Sem ele, só há pedidos, sem entrada.
 7. Google volta só como cofre de uma cópia trancada, nunca como peça de que a agenda dependa.
 8. Tudo começa na versão de teste. Aprovada, vira a versão 0.5, na branch `v0.5.x`, e a `v0.4.x` fica de reserva.
 9. Primeiro teste com servidores reais: 1 de 5 passou, mas o teste tinha um defeito (pedido com data de 2020, já vencido). Corrigido e repetido: 4 de 11 passaram (`relay.primal.net`, `nos.lol`, `nostr.data.haus`, `nostr.mom`) e viraram os oficiais. `nos.lol` e `nostr.mom` são do mesmo dono: contam como um só ponto de falha. Damus e Snort aceitavam o pedido e não devolviam; o aplicativo passou a se identificar antes de ler, o Snort passou a funcionar e entrou no lugar do `nostr.mom`. Assim são quatro donos diferentes. `relay.nos.social` não aceita o tipo de documento da agenda.
-10. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.
+10. No teste de 25/12/2026, em celular real, o Snort voltou a não entregar o pedido e o Damus não conectou. Os outros 6 passaram. O `offchain.pub` entrou no lugar do Snort, e não o `nostr.mom`, que é do mesmo dono do `nos.lol`.
+11. Vagas: 3 cães por horário, 2 com tosa. Num dia real havia até 3 clientes começando na mesma hora.

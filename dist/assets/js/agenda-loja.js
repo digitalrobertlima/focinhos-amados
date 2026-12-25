@@ -24,9 +24,9 @@ const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); ret
 const b64 = (b) => { let t = ''; new Uint8Array(b).forEach((n) => { t += String.fromCharCode(n); }); return btoa(t); };
 const deB64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 const enc = new TextEncoder(); const dec = new TextDecoder();
-async function chaveDoPin(pin, sal) {
+async function chaveDoPin(pin, sal, voltas = 600000) {
   const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: 600000 }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: voltas }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 async function trancar(chave, texto) { const iv = crypto.getRandomValues(new Uint8Array(12)); return { iv: b64(iv), d: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, chave, enc.encode(texto))) }; }
 const destrancar = async (chave, x) => dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(x.iv) }, chave, deB64(x.d)));
@@ -126,6 +126,7 @@ async function juntar(eventos) {
     }
   }
   const rg = N.lerDocVagas(eventos, pub).regras; if (rg && rg.em > (A.regras ? A.regras.em : 0)) A.regras = rg; // mudou em outro celular, ou celular novo
+  else if (A.regras && (!rg || rg.em < A.regras.em)) A.vagas = ''; // um aparelho com versão antiga publicou sem as regras: publica de novo
   let novos = 0;
   const abertos = eventos.filter((x) => x.kind === 1059).map((e) => N.abrirEnvelope(e, sk)).filter(Boolean);
   const envelopes = abertos.filter((p) => !p.entradaDe).sort((a, b) => a.itens[0].criado - b.itens[0].criado);
@@ -224,19 +225,51 @@ function pintarAvisos() {
 }
 async function guardarCopia() {
   const texto = JSON.stringify({ tipo: TIPO_COPIA, v: 1, ...(await trancar(chaveLocal, JSON.stringify({ itens: lista(), regras: A.regras }))) });
-  const nome = `agenda-focinhos-${hoje()}.txt`; const arquivo = new File([texto], nome, { type: 'text/plain' });
+  if (!(await entregar(`agenda-focinhos-${hoje()}.txt`, texto))) return;
+  A.copia = Date.now(); await salvar(); pintarCopia();
+}
+/* Entrega um arquivo para o Drive ou para os Downloads. Devolve false se a pessoa desistiu. */
+async function entregar(nome, texto) {
+  const arquivo = new File([texto], nome, { type: 'text/plain' });
   if (APP) {
     const fim = await new Promise((ok) => { window.addEventListener('app:arquivo', (e) => ok(e.detail), { once: true }); APP.guardarArquivo(nome, texto); });
-    if (fim === 'cancelado') return; if (fim !== 'ok') throw new Error('Não consegui guardar a cópia. Tente de novo.');
+    if (fim === 'cancelado') return false; if (fim !== 'ok') throw new Error('Não consegui guardar a cópia. Tente de novo.');
     avisar('Cópia guardada. Confira se o arquivo apareceu no Drive.');
   } else if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-    try { await navigator.share({ files: [arquivo], title: nome }); } catch (e) { if (e.name === 'AbortError') return; throw new Error('O celular não deixou enviar a cópia. Tente de novo.'); }
+    try { await navigator.share({ files: [arquivo], title: nome }); } catch (e) { if (e.name === 'AbortError') return false; throw new Error('O celular não deixou enviar a cópia. Tente de novo.'); }
     avisar('Cópia entregue. Confira se o arquivo apareceu no Drive.');
   } else {
     const a = document.createElement('a'); a.href = URL.createObjectURL(arquivo); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     avisar('O arquivo foi para os Downloads deste aparelho. Envie para o Google Drive.');
   }
-  A.copia = Date.now(); await salvar(); pintarCopia();
+  return true;
+}
+/* ---------- As 12 palavras num arquivo trancado por senha ----------
+   A senha é escolhida pela pessoa, usada só neste celular e nunca guardada nem enviada. Como o arquivo pode ser atacado fora daqui,
+   sem limite de tentativas, o PIN não serve de senha e a conta é mais lenta (2 milhões de voltas). */
+const TIPO_PALAVRAS = 'palavras-focinhos'; const VOLTAS = 2000000;
+const limpa = (t) => t.normalize('NFC').trim().replace(/\s+/g, ' ');
+function senhaFraca(senha, pin) {
+  if (senha.length < 14) return 'A senha precisa ter 14 letras ou mais. O botão “Sugerir uma senha” cria uma boa.';
+  if (!/\p{L}/u.test(senha) || new Set(senha.toLowerCase()).size < 8) return 'Essa senha é fácil de adivinhar. Misture mais letras ou use a sugestão.';
+  if (senha.includes(pin)) return 'Não use o PIN dentro da senha.';
+  return '';
+}
+const sugerirSenha = () => [...crypto.getRandomValues(new Uint16Array(6))].map((n) => wordlist[n % 2048]).join(' '); // 2048 divide 65536: sorteio sem vício
+async function guardarPalavras(pin, senha, outra) {
+  const cofre = ler(COFRE); let p; try { p = await destrancar(await chaveDoPin(pin, deB64(cofre.sal)), cofre); } catch { throw new Error('PIN incorreto.'); }
+  senha = limpa(senha); const fraca = senhaFraca(senha, pin); if (fraca) throw new Error(fraca);
+  if (senha !== limpa(outra)) throw new Error('As duas senhas estão diferentes. Confira com o papel.');
+  const sal = crypto.getRandomValues(new Uint8Array(16)); const x = { tipo: TIPO_PALAVRAS, v: 1, voltas: VOLTAS, sal: b64(sal), ...(await trancar(await chaveDoPin(senha, sal, VOLTAS), p)) };
+  const texto = JSON.stringify(x); if ((await lerPalavras(texto, senha)) !== p) throw new Error('A cópia não passou na conferência. Tente de novo.'); // só entrega o que abre de volta
+  return entregar('palavras-focinhos-trancadas.txt', texto);
+}
+async function lerPalavras(texto, senha) {
+  let x = null; try { x = JSON.parse(texto); } catch { /* cai no aviso abaixo */ }
+  if (x && x.tipo === TIPO_COPIA) throw new Error('Este arquivo é a cópia da agenda. Escolha o que se chama “palavras-focinhos-trancadas”.');
+  if (!x || x.tipo !== TIPO_PALAVRAS || !(x.voltas >= 600000 && x.voltas <= 10000000)) throw new Error('Este arquivo não é a cópia das 12 palavras.');
+  let p; try { p = await destrancar(await chaveDoPin(limpa(senha), deB64(x.sal), x.voltas), x); } catch { throw new Error('A senha não confere, ou o arquivo está estragado.'); }
+  if (!validateWords(p)) throw new Error('O arquivo está estragado.'); return p;
 }
 async function trazerCopia(arquivo) {
   let x = null; try { x = JSON.parse(await arquivo.text()); } catch { /* cai no aviso abaixo */ }
@@ -460,6 +493,13 @@ function iniciar() {
     try { palavras = await destrancar(await chaveDoPin(pin, deB64(x.sal)), x); } catch { throw new Error('PIN incorreto.'); }
     await abrir();
   }); });
+  document.querySelectorAll('.usar-copia').forEach((b) => b.addEventListener('click', () => passo('e-copia')));
+  $('e-copia').addEventListener('submit', (e) => { e.preventDefault(); ocupar(e.target, async () => {
+    const f = $('ec-arquivo').files[0]; if (!f || f.size > 10000) throw new Error('Escolha o arquivo “palavras-focinhos-trancadas”.');
+    palavras = await lerPalavras(await f.text(), v('ec-senha')); e.target.reset(); passo('e-pin');
+  }); });
+  $('cp-sugerir').addEventListener('click', () => { $('cp-senha').value = sugerirSenha(); $('cp-senha2').value = ''; });
+  $('copia-palavras').addEventListener('submit', (e) => { e.preventDefault(); ocupar(e.target, async () => { try { if (await guardarPalavras(v('cp-pin'), v('cp-senha'), v('cp-senha2'))) e.target.reset(); } finally { if (!$('aviso').hidden) window.scrollTo(0, 0); } }); });
   $('esqueci').addEventListener('click', () => passo('e-digitar'));
   $('atualizar').addEventListener('click', () => { if (sk) sincronizar(); });
   $('tudo').addEventListener('click', (e) => {

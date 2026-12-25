@@ -17,7 +17,7 @@ for (const f of [...fs.readdirSync(raiz).filter((x) => x.endsWith('.html')), 'pi
   fs.writeFileSync(arq, s);
 }
 // Liga a agenda só aqui, com o código público da agenda de TESTE do Robert e um endereço de aviso só do teste.
-const TESTE = { chave: '3a21d218ffcd4dafbc2c1c139157fa2dca3ca2bc3ba5344f3576fb18a1db54ea', aviso: 'https://ntfy.sh/focinhos-teste-d5fcafee7f5d' };
+const TESTE = { chave: '2e58715ebae0416cbef2e3c1a4ee51b2cc5014d24eee022432ef62fbd1bf84da', aviso: 'https://ntfy.sh/focinhos-teste-d5fcafee7f5d' };
 const cfg = path.join(raiz, 'config.json'); fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/("agendaLoja": \{[\s\S]*?"aviso": )"[^"]*"/, `$1"${TESTE.aviso}"`));
 require('child_process').execFileSync('node', ['--no-warnings', path.join(__dirname, 'agenda-loja.js'), 'ligar', TESTE.chave], { env: { ...process.env, RAIZ: raiz }, stdio: 'inherit' });
 // Página /pix com Pix de mentira. Com PIX_API=/api/pix/loja, a versão de teste usa o servidor de verdade.
