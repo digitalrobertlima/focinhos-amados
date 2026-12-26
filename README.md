@@ -1,15 +1,15 @@
 
 # Focinhos Amados — Documentação Profissional
 
-| Início | Agendar | Fidelidade | Pesquisa |
-|---|---|---|---|
-| ![Tela inicial](docs/telas/inicio.webp) | ![Agendar banho](docs/telas/agendar.webp) | ![Fidelidade](docs/telas/fidelidade.webp) | ![Pesquisa dos clientes](docs/telas/pesquisa.webp) |
+Em cada imagem: computador, tablet e celular.
 
-| Delivery | Táxi Dog | Sobre |
-|---|---|---|
-| ![Delivery](docs/telas/delivery.webp) | ![Táxi Dog](docs/telas/taxi.webp) | ![Sobre](docs/telas/sobre.webp) |
+![Início: destaque do banho, Táxi Dog, fidelidade e o que dizem os clientes](docs/telas/inicio.webp)
+![Agendar: uma pergunta por vez, começando pelo nome do pet](docs/telas/agendar.webp)
+![Fidelidade, em breve: trilha de selos](docs/telas/fidelidade.webp)
+![Sobre: como funciona, endereço, horário e privacidade](docs/telas/sobre.webp)
+![Pesquisa dos clientes, em forma de conversa](docs/telas/pesquisa.webp)
 
-<sub>Telas da versão 0.4.4 no celular (390 px).</sub>
+<sub>Telas da versão 0.4.12. Mudou uma tela, atualize a imagem no mesmo PR.</sub>
 
 ## 🔗 Páginas do site
 
