@@ -179,7 +179,11 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
     ['wa.me/5531982339672', '*1. Thor*', 'BRAVO', 'Banho e tosa (Na máquina)', 'Hidratação', 'alergia a perfume forte', '*2. Mel*', 'Gato', 'Chegada:', 'Buscar e devolver em casa', 'Rua da Bahia, 120', 'apto 301', 'Ana Souza', '(31) 98888-7777', 'vídeo']
       .forEach((t) => certo(href.includes(t), `mensagem sem "${t}"`));
     certo(!/delivery/i.test(href), 'mensagem cita delivery');
-    certo(await page.$('#btn-ics'), 'sem botão de agenda');
+    const g = await page.$eval('#btn-agenda', (a) => { const u = new URL(a.href); return { host: u.host, alvo: a.target, ...Object.fromEntries(u.searchParams) }; });
+    certo(g.host === 'calendar.google.com' && g.action === 'TEMPLATE' && g.alvo === '_blank', 'botão não abre o Google Agenda: ' + JSON.stringify(g));
+    certo(/^\d{8}T\d{6}\/\d{8}T\d{6}$/.test(g.dates) && g.ctz === 'America/Sao_Paulo', 'data do compromisso errada: ' + g.dates);
+    certo(/🐾/.test(g.text) && g.details && g.location, 'compromisso sem título, descrição ou endereço');
+    certo(await page.$('#btn-ics'), 'sem opção para outra agenda');
     certo(!(await page.$('#btn-pix')), 'Pix apareceu sem chave configurada');
     certo((await page.evaluate(() => FA.agenda.proximo())) === null, 'horário não enviado não pode aparecer como próximo');
     const eventos = () => page.evaluate(() => window.dataLayer.filter((e) => /_whatsapp$/.test(e.event || '')));
