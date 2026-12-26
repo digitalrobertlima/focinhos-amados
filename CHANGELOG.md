@@ -1,3 +1,9 @@
+## 0.4.12
+- Tablet e computador: o site usa a largura da tela. Início com o destaque em duas colunas (texto e botão de um lado, desenho do outro) e os cartões lado a lado; Sobre e Fidelidade em colunas; no computador o menu fica no topo.
+- Agendamento em tela grande: vira um cartão no meio da tela, com o botão "Continuar" junto da pergunta. As perguntas, as regras e a mensagem do WhatsApp não mudam.
+- Celular deitado: o botão "Continuar" não cobre mais o campo de texto.
+- Celular em pé: o aviso de horário não cobre mais o nome da loja. O resto não muda.
+
 ## 0.4.11
 - Fim do agendamento: o botão da agenda agora abre o Google Agenda com o compromisso preenchido, em vez de baixar um arquivo. Quem usa outra agenda (iPhone, Outlook) toca em "Uso outra agenda" e recebe o arquivo de antes. Pelo Google, o aviso é o padrão da agenda da pessoa: o link não aceita o de 3 horas antes.
 

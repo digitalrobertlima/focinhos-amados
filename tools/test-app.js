@@ -567,6 +567,38 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
     certo(android.casa.alvo === '_blank' && android.fim.alvo === '_blank' && android.fim.app === null, 'Android mudou: ' + JSON.stringify(android));
   });
 
+  await caso('todos os aparelhos: nada estoura, menu no lugar certo, botões à vista', async () => {
+    const telas = [[320, 640], [390, 844], [844, 390], [820, 1180], [960, 700], [1366, 768], [1920, 1080]];
+    try {
+      await page.goto(BASE + '/');
+      await page.evaluate(() => localStorage.clear());
+      for (const [width, height] of telas) {
+        const t = `${width}x${height}`;
+        await page.setViewport({ width, height });
+        for (const url of ['/', '/sobre.html', '/fidelidade.html', '/404.html', '/agendar.html?novo=1']) {
+          await page.goto(BASE + url, { waitUntil: 'load' });
+          const sobra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          certo(sobra <= 0, `${t} ${url}: passa ${sobra}px da largura`);
+          if (url === '/') {
+            const r = await page.evaluate(() => {
+              const q = (s) => document.querySelector(s).getBoundingClientRect();
+              const cta = q('#cta-agendar'); const abas = q('.abas'); const marca = q('.marca'); const status = q('.status');
+              return { menuNoTopo: abas.top === 0, ctaVisivel: cta.top >= 0 && cta.bottom <= (abas.top === 0 ? window.innerHeight : abas.top), cobre: marca.right > status.left };
+            });
+            certo(r.menuNoTopo === (width >= 960), `${t}: menu no lugar errado`);
+            certo(r.ctaVisivel, `${t}: "Agendar banho" fora da tela`);
+            certo(!r.cobre, `${t}: aviso de horário cobre o nome da loja`);
+          }
+        }
+        await esperaTela('nome');
+        const livre = await page.evaluate(() => document.querySelector('#f-nome').getBoundingClientRect().bottom <= document.querySelector('#wz-continuar').getBoundingClientRect().top);
+        certo(livre, `${t}: "Continuar" cobre o campo`);
+      }
+    } finally {
+      await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    }
+  });
+
   await caso('sem erros de JavaScript em nenhuma página', async () => {
     certo(errosConsole.length === 0, errosConsole.join('\n'));
   });
