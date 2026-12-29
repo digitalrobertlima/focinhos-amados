@@ -65,6 +65,15 @@
         <p style="margin-top:8px">O site usa o Meta Pixel e a tag do Google para medir anúncios e consulta o CEP no ViaCEP quando você usa o Táxi Dog.</p>
         <button type="button" class="btn btn-claro btn-largo" id="btn-esquecer" style="margin-top:14px">Apagar meus dados deste celular</button>
         <p class="muted pequeno" id="esquecido" role="status" style="margin-top:8px"></p></div>
+      <div class="cartao" id="ia" style="grid-column:1/-1" hidden><h2 class="secao-titulo" style="margin-top:0">Pergunte à sua IA</h2>
+        <p>Usa ChatGPT, Gemini ou outra IA? Leve para ela as informações da loja e tire suas dúvidas.</p>
+        <button type="button" class="btn btn-claro btn-largo" id="ia-abrir" style="margin-top:14px">Ver o texto</button>
+        <div id="ia-painel" hidden>
+          <textarea class="entrada" id="ia-texto" readonly rows="8" aria-label="Texto para a IA" style="margin-top:14px;font-size:1rem;font-weight:400;resize:none"></textarea>
+          <p class="muted pequeno" style="margin-top:8px">Copie, cole na sua IA e escreva a dúvida no fim. O texto só fala da loja, nada seu nem do seu pet.</p>
+          <button type="button" class="btn btn-principal btn-largo" id="ia-copiar" style="margin-top:12px">Copiar texto</button>
+          <p id="ia-aviso" role="status" style="margin-top:8px"></p>
+        </div></div>
     </section>
     <footer class="rodape">
       <p>Focinhos Amados · <span data-bind="cidade">Belo Horizonte/MG</span></p>
@@ -84,5 +93,6 @@
   <script src="assets/js/config.js?v=0.4.12" defer></script>
   <script src="assets/js/core.js?v=0.4.12" defer></script>
   <script src="assets/js/sobre.js?v=0.4.12" defer></script>
+  <script src="assets/js/resumo-ia.js?v=0.4.12" defer></script>
 </body>
 </html>
