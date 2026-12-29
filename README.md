@@ -7,6 +7,7 @@ Em cada imagem: computador, tablet e celular.
 ![Agendar: uma pergunta por vez, começando pelo nome do pet](docs/telas/agendar.webp)
 ![Fidelidade, em breve: trilha de selos](docs/telas/fidelidade.webp)
 ![Sobre: como funciona, endereço, horário e privacidade](docs/telas/sobre.webp)
+![Pergunte à sua IA, no fim do Sobre: texto da loja para copiar](docs/telas/pergunte-ia.webp)
 ![Pesquisa dos clientes, em forma de conversa](docs/telas/pesquisa.webp)
 
 <sub>Telas da versão 0.4.12. Mudou uma tela, atualize a imagem no mesmo PR.</sub>

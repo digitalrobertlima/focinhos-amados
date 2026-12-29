@@ -492,6 +492,32 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
     await page.waitForFunction(() => document.body.dataset.page === 'inicio', { timeout: 4000 });
   });
 
+  await caso('sobre: texto para IA cabe em 1.500 letras, só fala da loja e copia igual', async () => {
+    await page.goto(BASE + '/sobre.html', { waitUntil: 'networkidle0' });
+    await page.evaluate(() => { window.__copiado = null; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copiado = t; } } }); });
+    await page.click('#ia-abrir'); await page.click('#ia-copiar');
+    await page.waitForFunction(() => /^Copiado/.test(document.getElementById('ia-aviso').textContent));
+    const r = await page.evaluate(() => {
+      const { texto, TETO } = window.__faResumoIA; const C = JSON.parse(JSON.stringify(window.CONFIG)); const t = document.getElementById('ia-texto').value;
+      C.booking.closedDates = ['2026-12-25', '2027-01-01', '2027-01-02']; C.booking.tosaVolta = '2027-01-04';
+      const antes = texto(C, '2026-12-29'); const depois = texto(C, '2027-01-04');
+      C.booking.closedDates = Array.from({ length: 300 }, (_, i) => `2027-${String(1 + i % 12).padStart(2, '0')}-${String(1 + i % 28).padStart(2, '0')}`); C.business.addressLine = 'Avenida '.repeat(20);
+      const cheio = texto(C, '2026-12-29');
+      return { TETO, n: t.length, igual: window.__copiado === t, antes, depois, cheio: cheio.length, total: antes.length };
+    });
+    certo(r.igual && r.n > 500 && r.n <= 1500 && r.TETO === 1500, 'tamanho ou cópia: ' + r.n);
+    certo(/volta em 04\/01\/2027/.test(r.antes) && /01\/01\/2027, 02\/01\/2027/.test(r.antes) && !/25\/12\/2026/.test(r.antes), 'pausa da tosa e dias fechados');
+    certo(!/em pausa|sem atendimento/.test(r.depois), 'avisos vencidos não podem aparecer');
+    certo(r.cheio <= 1500, 'passou do teto com muitos dias: ' + r.cheio);
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('não')) } }));
+    await page.click('#ia-copiar');
+    await page.waitForFunction(() => /já está marcado/.test(document.getElementById('ia-aviso').textContent));
+    certo(await page.evaluate(() => { const t = document.getElementById('ia-texto'); return t.selectionEnd - t.selectionStart === t.value.length; }), 'o texto deveria ficar marcado');
+    for (const width of [320, 390, 820, 1440, 1920]) { await page.setViewport({ width, height: 800 }); certo(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'passa da largura em ' + width); }
+    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    return { letras: r.n, comPausa: r.total, cheio: r.cheio };
+  });
+
   await caso('tag do Google: uma por página pública, nenhuma nas internas, CSP não bloqueia', async () => {
     const pedidos = [];
     const anota = (r) => { if (r.url().includes('googletagmanager.com')) pedidos.push(r.url()); };
