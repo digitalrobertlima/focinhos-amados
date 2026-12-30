@@ -114,6 +114,7 @@
     return m ? { de: +m[1] * 60 + +m[2], ate: +m[3] * 60 + +m[4], deTxt: `${m[1].padStart(2, '0')}:${m[2]}` } : null;
   }
   function horarioDoDia(d) {
+    if (((global.CONFIG && global.CONFIG.booking && global.CONFIG.booking.closedDates) || []).includes(ymd(d))) return null; // dia fechado no config.json
     const h = (global.CONFIG && global.CONFIG.business && global.CONFIG.business.hours) || {};
     return faixa(d.getDay() === 0 ? h.sun : h.mon_sat);
   }

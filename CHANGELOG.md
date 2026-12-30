@@ -1,5 +1,6 @@
 ## Sem número de versão
-- Fim da pausa da tosa: banho, tosa e unha podem ser marcados em qualquer dia, já a partir de 30/12/2026. Saem também os dias fechados de fim de ano (31/12, 01/01 e 02/01). Só o domingo continua fechado.
+- Loja fechada em 01/01/2027: o dia não aparece no agendamento, e o início e o agendamento mostram um aviso no alto. O aviso vale para qualquer data em `booking.closedDates`: aparece 7 dias antes e some sozinho. Nesses dias o topo do site não diz mais "Aberto agora".
+- Fim da pausa da tosa: banho, tosa e unha podem ser marcados em qualquer dia, já a partir de 30/12/2026. Os dias 31/12 e 02/01 voltam a abrir.
 - Sobre: cartão "Pergunte à sua IA". Mostra e copia um texto de até 1.500 letras com serviços, horário, dias fechados e como agendar, para a pessoa tirar dúvidas na IA que usa. Os dados vêm do `config.json`; os avisos vencidos somem sozinhos. Nada do cliente nem do pet entra.
 - O número da versão não mudou, para não atrapalhar o ramo do Pix, que já usa a 0.4.14. O código está num arquivo novo (`assets/js/resumo-ia.js`), então os celulares não ficam com uma cópia antiga dele.
 

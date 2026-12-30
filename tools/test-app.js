@@ -301,6 +301,18 @@ const certo = (c, msg) => { if (!c) throw new Error(msg); };
     return r;
   });
 
+  await caso('dia fechado: aviso 7 dias antes e no dia, some depois; topo não diz aberto', async () => {
+    await page.goto(BASE + '/', { waitUntil: 'networkidle0' });
+    const r = await page.evaluate(() => {
+      const t = window.__faAvisoFechado; const D = ['2027-01-01']; window.CONFIG.booking.closedDates = D;
+      return { vazio: !document.getElementById('aviso-fechado'), longe: t(D, new Date(2026, 11, 20)), antes: t(D, new Date(2026, 11, 30)), dia: t(D, new Date(2027, 0, 1, 15)), depois: t(D, new Date(2027, 0, 2)), topo: FA.estadoLoja(new Date(2027, 0, 1, 15)), vespera: FA.estadoLoja(new Date(2026, 11, 31, 15)) };
+    });
+    certo(r.vazio && r.longe === '' && r.depois === '', 'aviso fora de hora: ' + JSON.stringify(r));
+    certo(/^Dia 1º de janeiro \(sexta/.test(r.antes) && /^Hoje/.test(r.dia), 'texto do aviso: ' + JSON.stringify(r));
+    certo(!r.topo.aberto && r.vespera.aberto, 'topo: ' + JSON.stringify(r));
+    return r;
+  });
+
   await caso('capacidade: 17:30 e 18:00, 1 tosa por horário, vídeo de 1 minuto, táxi só entrega', async () => {
     await page.goto(BASE + '/agendar.html?novo=1', { waitUntil: 'networkidle0' });
     await page.waitForFunction(() => window.__faAgendar);
