@@ -1,4 +1,5 @@
 ## Sem número de versão
+- A tosa volta antes: 02/01/2027 (sábado), e não mais 04/01. A loja abre nesse dia, então banho, tosa e unha podem ser marcados. Seguem fechados 31/12, 01/01 e 03/01 (domingo).
 - Sobre: cartão "Pergunte à sua IA". Mostra e copia um texto de até 1.500 letras com serviços, horário, dias fechados e como agendar, para a pessoa tirar dúvidas na IA que usa. Os dados vêm do `config.json`; os avisos vencidos somem sozinhos. Nada do cliente nem do pet entra.
 - O número da versão não mudou, para não atrapalhar o ramo do Pix, que já usa a 0.4.14. O código está num arquivo novo (`assets/js/resumo-ia.js`), então os celulares não ficam com uma cópia antiga dele.
 
