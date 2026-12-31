@@ -9,9 +9,18 @@
     const limite = FA.ymd(new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + DIAS_ANTES));
     const dia = (dias || []).filter((d) => FA.lerYmd(d) && d >= hoje && d <= limite).sort()[0];
     if (!dia) return '';
-    if (dia === hoje) return 'Hoje a loja está fechada o dia todo.';
-    const d = FA.lerYmd(dia); const n = d.getDate();
-    return `Dia ${n === 1 ? '1º' : n} de ${d.toLocaleDateString('pt-BR', { month: 'long' })} (${FA.DIAS[d.getDay()]}) a loja estará fechada o dia todo.`;
+    // junta os dias fechados seguidos (domingo no meio não interrompe) e acha o dia da volta
+    const semana = ((window.CONFIG || {}).booking || {}).closedWeekdays || [0];
+    const rotulo = (x) => `${FA.DIAS[x.getDay()]} (${FA.ymd(x).slice(8)}/${FA.ymd(x).slice(5, 7)})`;
+    const fechados = []; const d = FA.lerYmd(dia);
+    while (dias.includes(FA.ymd(d)) || semana.includes(d.getDay())) {
+      if (dias.includes(FA.ymd(d))) fechados.push(rotulo(d));
+      d.setDate(d.getDate() + 1);
+    }
+    const volta = `Voltamos ${rotulo(d)}.`;
+    if (dia === hoje) return `Hoje a loja está fechada. ${volta}`;
+    const lista = fechados.length > 1 ? `${fechados.slice(0, -1).join(', ')} e ${fechados[fechados.length - 1]}` : fechados[0];
+    return `A loja estará fechada ${lista}. ${volta}`;
   }
   function mostrar() {
     const t = texto(((window.CONFIG || {}).booking || {}).closedDates);

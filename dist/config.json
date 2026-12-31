@@ -46,7 +46,7 @@
     "petsAtSameTime": 2,
     "tosasAtSameTime": 1,
     "maxDaysAhead": 90,
-    "closedDates": ["2027-01-01"],
+    "closedDates": ["2026-12-31", "2027-01-01"],
     "_tosaVolta": "Tosa pausada: primeiro dia em que ela volta. Antes dele o site só marca banho e unha. Vazio = sem pausa.",
     "tosaVolta": "",
     "_seasonal": "Botões sazonais na tela de data. Para tirar: \"ativo\": false (ou apague o item). Some sozinho depois de mostrarAte.",

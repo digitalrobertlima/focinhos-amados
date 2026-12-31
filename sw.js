@@ -7,7 +7,7 @@ const q = `?v=${V}`;
 const ESTATICOS = [
   './', './index.html', './agendar.html', './fidelidade.html', './sobre.html', './404.html', './painel.html',
   './assets/css/app.css' + q,
-  './assets/js/ilustracoes.js' + q, './assets/js/config.js' + q, './assets/js/google-tag.js' + q, './assets/js/core.js' + q + '&r=2', './assets/js/aviso-fechado.js' + q,
+  './assets/js/ilustracoes.js' + q, './assets/js/config.js' + q, './assets/js/google-tag.js' + q, './assets/js/core.js' + q + '&r=2', './assets/js/aviso-fechado.js' + q + '&r=2',
   './assets/js/agendar.js' + q, './assets/js/inicio.js' + q, './assets/js/fidelidade.js' + q, './assets/js/sobre.js' + q, './assets/js/resumo-ia.js' + q, './assets/js/selo.js' + q, './assets/js/painel.js' + q,
   './assets/img/logo.png', './assets/img/pwa-192.png', './assets/img/pwa-512.png',
   './manifest.webmanifest',
